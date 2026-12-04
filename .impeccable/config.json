@@ -7,7 +7,7 @@
         "rule": "overused-font",
         "value": "instrument sans",
         "files": [
-          "case-study/index.html"
+          "case-study/index.php"
         ],
         "createdAt": "2026-12-04T03:35:32.037Z",
         "reason": "Claude: Instrument Sans is the JustSimple brand face measured on the dev.justsimple.ai reference pages the user asked to match"
@@ -16,7 +16,7 @@
         "rule": "cramped-padding",
         "value": "*",
         "files": [
-          "case-study/index.html"
+          "case-study/index.php"
         ],
         "createdAt": "2026-12-04T03:35:40.826Z",
         "reason": "Claude: false positive, only finding is .table-wrap whose table cells carry 14px/20px padding"
@@ -25,10 +25,19 @@
         "rule": "undersized-ui-text",
         "value": "*",
         "files": [
-          "case-study/index.html"
+          "case-study/index.php"
         ],
         "createdAt": "2026-12-04T03:35:41.031Z",
         "reason": "Claude: false positive, only finding is the footer AI badge (.32em of a 56-168px clamp wordmark), measured at 51px by inspect.mjs at 1440"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "case-study/previous/solar_ai_automation_case_study.html"
+        ],
+        "createdAt": "2026-12-04T03:57:00.000Z",
+        "reason": "Claude: sanctioned exception, previous/ is the archived first version kept unchanged for reference; the current page is case-study/index.php"
       }
     ]
   }
