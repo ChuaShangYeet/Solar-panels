@@ -1,0 +1,7 @@
+.taste-skill/inspect/
+**/.taste-skill/inspect/
+node_modules/
+.env
+console/data/
+console/data-demo/
+*.log

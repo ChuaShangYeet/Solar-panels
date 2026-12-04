@@ -1,0 +1,8 @@
+{
+  "name": "solar-sales-console",
+  "private": true,
+  "type": "module",
+  "description": "Staff console over SuiteCRM and the WhatsApp solar quotation bot",
+  "scripts": { "start": "node server.mjs", "demo": "CONSOLE_MOCK=1 node server.mjs" },
+  "engines": { "node": ">=20" }
+}

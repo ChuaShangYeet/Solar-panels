@@ -1,0 +1,237 @@
+{
+  "id": "SALESQ03STAFF001",
+  "name": "SQ-03 Staff Solar Proposal Form",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Send a solar proposal to a customer",
+        "formDescription": "For staff. Enter the case number from the CRM case ([SOLAR-SIZING] SZ-...) and one product per line as PART-NUMBER x QTY. The customer receives the list with CRM prices on WhatsApp and can customise it or ask for a quotation.\n\nDemo part numbers: SOLAR-PNL-620 (panel 620W) · SOLAR-INV-5K-1P / SOLAR-INV-5K-1P-H (5kW 1-phase) · SOLAR-INV-10K-3P · SOLAR-INV-15K-3P · SOLAR-HYB-5K-1P · SOLAR-HYB-10K-3P (hybrid) · SOLAR-BAT-5KWH · SOLAR-MNT-METAL / SOLAR-MNT-TILE / SOLAR-MNT-FLAT (per panel) · SOLAR-BOS-1P / SOLAR-BOS-3P · SOLAR-SVC-KWP (per kWp)",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Case number",
+              "fieldName": "case_no",
+              "requiredField": true,
+              "placeholder": "SZ-ABC123"
+            },
+            {
+              "fieldType": "textarea",
+              "fieldLabel": "Product lines (PART-NUMBER x QTY)",
+              "fieldName": "lines",
+              "requiredField": true,
+              "placeholder": "SOLAR-PNL-620 x 11\nSOLAR-INV-5K-1P x 1\nSOLAR-MNT-TILE x 11\nSOLAR-BOS-1P x 1\nSOLAR-SVC-KWP x 6.82"
+            },
+            {
+              "fieldType": "textarea",
+              "fieldLabel": "Note to customer (optional)",
+              "fieldName": "note",
+              "requiredField": false,
+              "placeholder": "e.g. East-facing roof, so we used 11 panels instead of 12."
+            }
+          ]
+        },
+        "responseMode": "lastNode",
+        "options": {
+          "path": "solar-proposal",
+          "appendAttribution": false,
+          "buttonLabel": "Send to customer"
+        }
+      },
+      "id": "5a1e0003-0000-4000-8000-000000000001",
+      "name": "Staff Proposal Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "5a1e0003-aaaa-4000-8000-0000000000a3"
+    },
+    {
+      "parameters": {
+        "jsCode": "// SQ-03 · Parse Proposal — turns the staff form into a staff_proposal event for SQ-01.\nconst raw = $input.first().json;\n// Form answers are keyed by field name (case_no / lines / note) or, on some n8n versions, by label.\nconst pick = (name, label) => raw[name] ?? Object.entries(raw).find(([k]) => k.toLowerCase().startsWith(label))?.[1] ?? '';\nconst f = { case_no: pick('case_no', 'case number'), lines: pick('lines', 'product lines'), note: pick('note', 'note to customer') };\nconst caseNo = String(f.case_no || '').trim().toUpperCase();\nconst lines = [], errors = [];\nfor (const raw of String(f.lines || '').split(/\\r?\\n/)) {\n  const line = raw.trim();\n  if (!line) continue;\n  const mm = line.match(/^([A-Za-z0-9][A-Za-z0-9-]*)\\s*[x×*]\\s*(\\d+(?:\\.\\d+)?)$/);\n  if (mm) lines.push({ part: mm[1].toUpperCase(), qty: Number(mm[2]) });\n  else errors.push(line);\n}\nif (!/^SZ-[A-Z0-9]{6}$/.test(caseNo)) errors.unshift(`case number \"${caseNo}\" should look like SZ-ABC123`);\nreturn [{ json: {\n  ok: !errors.length && lines.length > 0,\n  errors,\n  body: { event: 'staff_proposal', case_no: caseNo, lines, note: String(f.note || '').trim().slice(0, 300) },\n} }];\n"
+      },
+      "id": "5a1e0003-0000-4000-8000-000000000002",
+      "name": "Parse Proposal",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          }
+        },
+        "options": {}
+      },
+      "id": "5a1e0003-0000-4000-8000-000000000003",
+      "name": "Lines OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/sales-chat",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-webhook-secret",
+              "value": "={{ $env.N8N_FORWARD_SECRET }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}"
+      },
+      "id": "5a1e0003-0000-4000-8000-000000000004",
+      "name": "Send to SQ-01",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        -100
+      ],
+      "notes": "SQ-01 prices it from the CRM and sends it on WhatsApp",
+      "notesInFlow": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// SQ-03 · Result — what the staff member sees after pressing Submit.\nconst parsed = $('Parse Proposal').first().json;\nif (!parsed.ok) {\n  return [{ json: { result: 'NOT SENT — please fix: ' + (parsed.errors.join(' | ') || 'no product lines') } }];\n}\nconst r = $input.first().json || {};\nif (r.ok === true) return [{ json: { result: `Sent to the customer on WhatsApp (case ${parsed.body.case_no}). They can now customise it and ask for a quotation.` } }];\nconst raw = String((r.error && (r.error.message || r.error)) || r.error || 'unknown error');\nconst inner = raw.match(/\"error\":\"([^\"]+)\"/);   // e.g. 422 - {\"error\":\"invalid to\"}\nconst reason = r.text === '' && r.error ? r.error : (inner ? inner[1] : raw);\nreturn [{ json: { result: 'NOT SENT — ' + String(reason).slice(0, 300) } }];\n"
+      },
+      "id": "5a1e0003-0000-4000-8000-000000000005",
+      "name": "Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "text",
+        "completionTitle": "Solar proposal",
+        "completionMessage": "={{ $json.result }}",
+        "options": {}
+      },
+      "id": "5a1e0003-0000-4000-8000-000000000006",
+      "name": "Show Result",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        1100,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Staff Proposal Form": {
+      "main": [
+        [
+          {
+            "node": "Parse Proposal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Proposal": {
+      "main": [
+        [
+          {
+            "node": "Lines OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lines OK?": {
+      "main": [
+        [
+          {
+            "node": "Send to SQ-01",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send to SQ-01": {
+      "main": [
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Result": {
+      "main": [
+        [
+          {
+            "node": "Show Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kuala_Lumpur",
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all"
+  },
+  "active": false,
+  "pinData": {}
+}

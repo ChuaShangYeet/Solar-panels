@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JustSimple AI Case Study — Instant Solar Panel Quotes &amp; AutoCount Sync</title>
+
+  <!-- Load Inter & JetBrains Mono Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              200: '#c7d2fe',
+              400: '#818cf8',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              900: '#312e81',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; }
+      section { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased selection:bg-brand-100 selection:text-brand-900">
+
+  <!-- Sticky Navigation Bar -->
+  <header class="no-print sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <!-- Brand Logo -->
+      <a href="https://www.justsimple.ai/" class="flex items-center gap-2.5 group">
+        <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center font-extrabold text-sm shadow-sm group-hover:bg-brand-700 transition">
+          JS
+        </div>
+        <div class="leading-tight">
+          <span class="block text-base font-extrabold tracking-tight text-slate-900">justsimple<span class="text-brand-600">.ai</span></span>
+          <span class="block text-[11px] font-medium text-slate-500">AI Workflow Automation</span>
+        </div>
+      </a>
+
+      <!-- Desktop Navigation -->
+      <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
+        <a href="#executive-summary" class="hover:text-brand-600 transition">Summary</a>
+        <a href="#challenge" class="hover:text-brand-600 transition">Challenge</a>
+        <a href="#showcase" class="hover:text-brand-600 transition">Product Showcase</a>
+        <a href="#delivery" class="hover:text-brand-600 transition">Delivery</a>
+        <a href="#results" class="hover:text-brand-600 transition">Impact</a>
+      </nav>
+
+      <!-- Header CTA -->
+      <div class="flex items-center gap-2.5">
+        <a href="https://www.justsimple.ai/contact-us/" class="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+          Book AI Audit
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <section class="relative overflow-hidden border-b border-slate-200/80 bg-gradient-to-b from-white via-slate-50 to-slate-50">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-14 sm:pt-16 sm:pb-20">
+      <!-- Service & Industry Badges -->
+      <div class="flex flex-wrap items-center gap-2.5 mb-6">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-brand-50 text-brand-700 border border-brand-200/80">
+          AI Workflow Automation
+        </span>
+        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+          Solar EPC &bull; Solar ATAP (SEDA eATAP)
+        </span>
+        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+          AutoCount Accounting
+        </span>
+      </div>
+
+      <h1 class="text-3xl sm:text-5xl font-extrabold text-slate-900 tracking-tight leading-[1.15] mb-6 max-w-4xl">
+        Turning 260+ Solar Panel Enquiries a Month into <span class="text-brand-600">Instant Quotes &amp; Clean AutoCount Records</span>
+      </h1>
+
+      <p class="text-lg sm:text-xl text-slate-600 max-w-3xl leading-relaxed mb-10">
+        Giving every solar prospect an instant Solar ATAP estimate in seconds, automatically issuing branded formal PDF quotations to serious buyers who submit 5 key details, and keeping project milestones and AutoCount invoices organised in one workflow.
+      </p>
+
+      <!-- Key Highlight Metrics Strip (4 Cards) -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+        <div class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-sm">
+          <div class="text-2xl sm:text-4xl font-extrabold text-brand-600 mb-1">260+</div>
+          <div class="text-sm font-semibold text-slate-900">Quote Enquiries / Month</div>
+          <div class="text-xs text-slate-500 mt-1">Handled automatically every month</div>
+        </div>
+        <div class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-sm">
+          <div class="text-2xl sm:text-4xl font-extrabold text-emerald-600 mb-1">&lt; 15s</div>
+          <div class="text-sm font-semibold text-slate-900">Instant Calculator Reply</div>
+          <div class="text-xs text-slate-500 mt-1">Immediate Solar ATAP estimate</div>
+        </div>
+        <div class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-sm">
+          <div class="text-2xl sm:text-4xl font-extrabold text-slate-900 mb-1">&lt; 10 min</div>
+          <div class="text-sm font-semibold text-slate-900">Formal PDF Turnaround</div>
+          <div class="text-xs text-slate-500 mt-1">Down from 2–3 business days</div>
+        </div>
+        <div class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-sm">
+          <div class="text-2xl sm:text-4xl font-extrabold text-slate-900 mb-1">24 hrs</div>
+          <div class="text-sm font-semibold text-slate-900">Saved Every Week</div>
+          <div class="text-xs text-slate-500 mt-1">Sales &amp; AutoCount admin freed up</div>
+        </div>
+      </div>
+      <p class="mt-4 text-xs text-slate-500">Illustrative scenario with an anonymised client. Figures are targets, not guaranteed results.</p>
+    </div>
+  </section>
+
+  <!-- Main Content -->
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 space-y-16 sm:space-y-20">
+
+    <!-- 01. Executive Summary -->
+    <section id="executive-summary" class="scroll-mt-24">
+      <div class="bg-white rounded-3xl p-7 sm:p-10 border border-slate-200 shadow-sm relative overflow-hidden">
+        <div class="absolute top-0 left-0 w-1.5 h-full bg-brand-600"></div>
+        <div class="flex items-center gap-3 mb-4">
+          <span class="w-8 h-8 rounded-lg bg-brand-100 text-brand-700 font-bold text-sm flex items-center justify-center">01</span>
+          <h2 class="text-2xl sm:text-3xl font-bold text-slate-900">Executive Summary</h2>
+        </div>
+        <p class="text-slate-700 text-base sm:text-lg leading-relaxed">
+          A growing Malaysian solar EPC company receiving <strong>260+ quote enquiries every month</strong> was losing warm residential and commercial leads to 2–3 day quoting delays while its sales engineers spent hours preparing custom proposals for casual price-checkers. By deploying <strong>AI Workflow Automation</strong> with a <strong>two-tier quoting system</strong>, the team now delivers an instant <strong>Solar ATAP (SEDA eATAP)</strong> estimate in under 15 seconds to every enquiry, automatically generates branded <strong>formal PDF quotations</strong> in under 10 minutes for the <strong>90+ serious buyers a month</strong> who provide all 5 required project details, and syncs active projects and supplier invoices into an <strong>AutoCount review queue</strong>—saving <strong>24 hours every week</strong>.
+        </p>
+
+        <!-- Client Profile Metadata Bar (3 Columns) -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-8 pt-6 border-t border-slate-100 text-sm">
+          <div>
+            <span class="block text-xs font-semibold uppercase tracking-wider text-slate-400">Client Region &amp; Sector</span>
+            <span class="font-medium text-slate-800">Malaysia &bull; Solar EPC &amp; Installation</span>
+          </div>
+          <div>
+            <span class="block text-xs font-semibold uppercase tracking-wider text-slate-400">Monthly Enquiry Volume</span>
+            <span class="font-medium text-slate-800">260+ Enquiries &bull; 90+ Formal PDFs / Month</span>
+          </div>
+          <div>
+            <span class="block text-xs font-semibold uppercase tracking-wider text-slate-400">Core Systems Connected</span>
+            <span class="font-medium text-slate-800">Solar Calculator, PDF Engine &amp; AutoCount</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02. The Business Challenge -->
+    <section id="challenge" class="scroll-mt-24">
+      <div class="flex items-center gap-3 mb-4">
+        <span class="w-8 h-8 rounded-lg bg-rose-100 text-rose-700 font-bold text-sm flex items-center justify-center">02</span>
+        <h2 class="text-2xl sm:text-3xl font-bold text-slate-900">The Business Challenge</h2>
+      </div>
+      <p class="text-slate-600 text-base sm:text-lg mb-8 leading-relaxed">
+        As residential and commercial rooftop solar demand surged across Peninsular Malaysia, the company's manual quoting and back-office process became its biggest growth bottleneck:
+      </p>
+
+      <!-- 4 Challenge Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-sm">
+          <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center mb-4">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          </div>
+          <h3 class="text-lg font-bold text-slate-900 mb-2">260+ Monthly Enquiries Overwhelming Engineers</h3>
+          <p class="text-slate-600 text-sm leading-relaxed">
+            Roughly 65 quote requests arrived every week across ads, website forms, and messaging apps. Sales engineers could not respond to everyone on time while also conducting roof surveys and managing active installations.
+          </p>
+        </div>
+
+        <div class="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-sm">
+          <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center mb-4">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          </div>
+          <h3 class="text-lg font-bold text-slate-900 mb-2">2–3 Day Quoting Delays Losing Warm Leads</h3>
+          <p class="text-slate-600 text-sm leading-relaxed">
+            Combining separate supplier prices for solar panels, hybrid batteries, inverters, and installers into spreadsheets took 2 to 3 business days—giving eager homeowners plenty of time to book with faster competitors.
+          </p>
+        </div>
+
+        <div class="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-sm">
+          <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-4">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          </div>
+          <h3 class="text-lg font-bold text-slate-900 mb-2">Custom Quotes Wasted on Casual Browsers</h3>
+          <p class="text-slate-600 text-sm leading-relaxed">
+            Without a fast first-step filter, staff spent hours drafting detailed proposals for prospects who only wanted a rough ballpark price, leaving less time for qualified buyers ready to move forward.
+          </p>
+        </div>
+
+        <div class="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-sm">
+          <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center mb-4">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+          </div>
+          <h3 class="text-lg font-bold text-slate-900 mb-2">Manual Project Tracking &amp; AutoCount Admin</h3>
+          <p class="text-slate-600 text-sm leading-relaxed">
+            Once deals closed, tracking Solar ATAP milestones across spreadsheets and manually keying multi-supplier invoices into AutoCount consumed hours every week and risked missed billing stages or margin slippage.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03. Product Showcase (Interactive 4-Tab Walkthrough) -->
+    <section id="showcase" class="scroll-mt-24">
+      <div class="flex items-center gap-3 mb-4">
+        <span class="w-8 h-8 rounded-lg bg-brand-100 text-brand-700 font-bold text-sm flex items-center justify-center">03</span>
+        <h2 class="text-2xl sm:text-3xl font-bold text-slate-900">Product Showcase: Two-Tier Quoting &amp; Operations Flow</h2>
+      </div>
+      <p class="text-slate-600 text-base sm:text-lg mb-8 leading-relaxed">
+        <strong>JustSimple AI</strong> designed a complete commercial workflow that separates casual quote requests from ready-to-buy homeowners—delivering instant Solar ATAP estimates first, then generating formal PDF quotations and syncing won projects to AutoCount.
+      </p>
+
+      <!-- Interactive Tabs -->
+      <div class="no-print grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6" role="tablist" aria-label="Product Showcase Stages">
+        <button type="button" role="tab" aria-selected="true" data-stage="calculator" onclick="selectStage('calculator')" class="stage-tab text-left p-4 rounded-2xl border-2 border-brand-600 bg-brand-50/70 transition cursor-pointer">
+          <span class="block font-mono text-xs font-semibold text-brand-700 mb-1">STEP 01 &bull; TIER 1</span>
+          <span class="block text-sm font-bold text-slate-900">Instant Calculator Reply</span>
+        </button>
+
+        <button type="button" role="tab" aria-selected="false" data-stage="intake" onclick="selectStage('intake')" class="stage-tab text-left p-4 rounded-2xl border border-slate-200 bg-white hover:border-brand-300 transition cursor-pointer">
+          <span class="block font-mono text-xs font-semibold text-slate-500 mb-1">STEP 02 &bull; TIER 2</span>
+          <span class="block text-sm font-bold text-slate-900">Serious Buyer Intake (5 Details)</span>
+        </button>
+
+        <button type="button" role="tab" aria-selected="false" data-stage="pdf" onclick="selectStage('pdf')" class="stage-tab text-left p-4 rounded-2xl border border-slate-200 bg-white hover:border-brand-300 transition cursor-pointer">
+          <span class="block font-mono text-xs font-semibold text-slate-500 mb-1">STEP 03 &bull; PROPOSAL</span>
+          <span class="block text-sm font-bold text-slate-900">Formal PDF Quotation</span>
+        </button>
+
+        <button type="button" role="tab" aria-selected="false" data-stage="autocount" onclick="selectStage('autocount')" class="stage-tab text-left p-4 rounded-2xl border border-slate-200 bg-white hover:border-brand-300 transition cursor-pointer">
+          <span class="block font-mono text-xs font-semibold text-slate-500 mb-1">STEP 04 &bull; BACK OFFICE</span>
+          <span class="block text-sm font-bold text-slate-900">Project Tracking &amp; AutoCount</span>
+        </button>
+      </div>
+
+      <!-- Showcase Stage Display Card -->
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="grid grid-cols-1 lg:grid-cols-12">
+          <!-- Left: Realistic Product Mockup -->
+          <div class="lg:col-span-7 bg-slate-900 text-white p-6 sm:p-8 flex flex-col justify-between">
+            <div id="stage-mockup">
+              <!-- Populated dynamically by JS (initialized on load) -->
+            </div>
+          </div>
+
+          <!-- Right: Business Outcome Explanation -->
+          <div class="lg:col-span-5 p-6 sm:p-8 flex flex-col justify-center">
+            <div id="stage-details">
+              <!-- Populated dynamically by JS (initialized on load) -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04. How We Delivered It (3-Phase Rollout + Concise Tech Stack) -->
+    <section id="delivery" class="scroll-mt-24">
+      <div class="flex items-center gap-3 mb-4">
+        <span class="w-8 h-8 rounded-lg bg-brand-100 text-brand-700 font-bold text-sm flex items-center justify-center">04</span>
+        <h2 class="text-2xl sm:text-3xl font-bold text-slate-900">How We Delivered It</h2>
+      </div>
+      <p class="text-slate-600 text-base sm:text-lg mb-8 leading-relaxed">
+        We rolled out the automation in three practical phases so the sales and accounts teams saw immediate time savings without disrupting ongoing installations.
+      </p>
+
+      <!-- Simplified 3-Phase Rollout (3 Cards) -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="inline-flex items-center px-2.5 py-1 rounded-lg bg-brand-50 text-brand-700 font-mono text-xs font-semibold mb-3">
+            Phase 01 &bull; Week 1
+          </div>
+          <h3 class="text-lg font-bold text-slate-900 mb-2">Instant Solar ATAP Calculator</h3>
+          <p class="text-slate-600 text-sm leading-relaxed">
+            Connected enquiry channels to a standardised Peninsular Malaysia Solar ATAP calculator (energy-charge-only offset), delivering instant kWp sizing, price ranges, and savings estimates to all 260+ monthly enquiries.
+          </p>
+        </div>
+
+        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="inline-flex items-center px-2.5 py-1 rounded-lg bg-brand-50 text-brand-700 font-mono text-xs font-semibold mb-3">
+            Phase 02 &bull; Week 2
+          </div>
+          <h3 class="text-lg font-bold text-slate-900 mb-2">5-Detail Intake &amp; Formal PDF</h3>
+          <p class="text-slate-600 text-sm leading-relaxed">
+            Automated serious-buyer intake for the 5 required details, unified multi-supplier rate cards (panels, batteries, inverters, installers), and configured branded PDF quotation generation with manager margin sign-off.
+          </p>
+        </div>
+
+        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="inline-flex items-center px-2.5 py-1 rounded-lg bg-brand-50 text-brand-700 font-mono text-xs font-semibold mb-3">
+            Phase 03 &bull; Week 3
+          </div>
+          <h3 class="text-lg font-bold text-slate-900 mb-2">Project Tracker &amp; AutoCount Sync</h3>
+          <p class="text-slate-600 text-sm leading-relaxed">
+            Linked signed quotations to a live Solar ATAP (SEDA eATAP) milestone tracker and automated supplier invoice matching into the client's AutoCount review queue for fast finance approval.
+          </p>
+        </div>
+      </div>
+
+      <!-- Concise Tech Stack Table -->
+      <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+        <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-bold uppercase tracking-wider text-slate-700">Core Technology Stack &amp; Business Role</h3>
+          <span class="text-xs text-slate-500">Modular &amp; Client-Owned</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50/60 border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <th class="py-3.5 px-6">Layer</th>
+                <th class="py-3.5 px-6">Tools Used</th>
+                <th class="py-3.5 px-6">Business Benefit</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 text-sm">
+              <tr class="hover:bg-slate-50/70 transition">
+                <td class="py-4 px-6 font-semibold text-slate-900">Workflow Orchestration</td>
+                <td class="py-4 px-6 font-mono text-xs text-brand-700 bg-brand-50/40">Zapier</td>
+                <td class="py-4 px-6 text-slate-600">Connects enquiry channels, runs the two-tier quoting rules, pauses for manager margin approvals in Microsoft Teams, and syncs project updates across every app the team already uses.</td>
+              </tr>
+              <tr class="hover:bg-slate-50/70 transition">
+                <td class="py-4 px-6 font-semibold text-slate-900">Solar Calculator &amp; PDF Engine</td>
+                <td class="py-4 px-6 font-mono text-xs text-brand-700 bg-brand-50/40">Standard Solar ATAP Calculator + Branded PDF Generator</td>
+                <td class="py-4 px-6 text-slate-600">Replies in seconds with consistent Solar ATAP estimates and produces polished, accurate formal PDF quotations once all 5 buyer details are submitted.</td>
+              </tr>
+              <tr class="hover:bg-slate-50/70 transition">
+                <td class="py-4 px-6 font-semibold text-slate-900">Project &amp; BOM Tracker</td>
+                <td class="py-4 px-6 font-mono text-xs text-brand-700 bg-brand-50/40">Vibe-Coded App + Webhook</td>
+                <td class="py-4 px-6 text-slate-600">A small custom tracker app, built with AI Vibe Coding and updated by webhook, gives sales, installers, and management one live view of supplier pricing, Solar ATAP (SEDA eATAP) milestones, and progress billing status.</td>
+              </tr>
+              <tr class="hover:bg-slate-50/70 transition">
+                <td class="py-4 px-6 font-semibold text-slate-900">Accounting Integration</td>
+                <td class="py-4 px-6 font-mono text-xs text-brand-700 bg-brand-50/40">AutoCount</td>
+                <td class="py-4 px-6 text-slate-600">Routes matched supplier and milestone invoices into an AutoCount review queue before posting, using the exact integration method confirmed with the client's AutoCount dealer.</td>
+              </tr>
+              <tr class="hover:bg-slate-50/70 transition">
+                <td class="py-4 px-6 font-semibold text-slate-900">Approvals &amp; Alerts</td>
+                <td class="py-4 px-6 font-mono text-xs text-brand-700 bg-brand-50/40">Microsoft Teams &amp; Email</td>
+                <td class="py-4 px-6 text-slate-600">Sends commercial discount checks to managers in Microsoft Teams for fast sign-off, and emails formal PDFs and milestone updates to customers.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 05. Business Impact -->
+    <section id="results" class="scroll-mt-24">
+      <div class="flex items-center gap-3 mb-6">
+        <span class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 font-bold text-sm flex items-center justify-center">05</span>
+        <h2 class="text-2xl sm:text-3xl font-bold text-slate-900">Business Impact</h2>
+      </div>
+
+      <div class="bg-white rounded-3xl p-7 sm:p-10 border border-slate-200 shadow-sm">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+          <div class="flex items-start gap-4">
+            <div class="w-10 h-10 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0 mt-0.5 font-bold">&#10003;</div>
+            <div>
+              <h3 class="font-bold text-slate-900 text-lg">260+ Monthly Enquiries Answered in Seconds</h3>
+              <p class="text-slate-600 text-sm mt-1 leading-relaxed">
+                Every prospect asking for a quote receives a clear Solar ATAP estimate in under 15 seconds—capturing evening and weekend leads instead of letting them wait days for a callback.
+              </p>
+            </div>
+          </div>
+
+          <div class="flex items-start gap-4">
+            <div class="w-10 h-10 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0 mt-0.5 font-bold">&#10003;</div>
+            <div>
+              <h3 class="font-bold text-slate-900 text-lg">90+ Formal PDFs Delivered in Under 10 Minutes</h3>
+              <p class="text-slate-600 text-sm mt-1 leading-relaxed">
+                Serious buyers who submit their address, house type, electricity usage, on-grid/hybrid preference, and payment plan get a branded formal PDF quotation in minutes instead of 2–3 business days.
+              </p>
+            </div>
+          </div>
+
+          <div class="flex items-start gap-4">
+            <div class="w-10 h-10 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0 mt-0.5 font-bold">&#10003;</div>
+            <div>
+              <h3 class="font-bold text-slate-900 text-lg">24 Hours Saved Weekly (86% Less Manual Work)</h3>
+              <p class="text-slate-600 text-sm mt-1 leading-relaxed">
+                Weekly quoting, project tracking, and invoice prep time dropped from 28 hours to 4 hours—freeing 96 hours a month for site visits, commercial negotiations, and closing deals.
+              </p>
+            </div>
+          </div>
+
+          <div class="flex items-start gap-4">
+            <div class="w-10 h-10 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0 mt-0.5 font-bold">&#10003;</div>
+            <div>
+              <h3 class="font-bold text-slate-900 text-lg">Cleaner Project Margins &amp; AutoCount Controls</h3>
+              <p class="text-slate-600 text-sm mt-1 leading-relaxed">
+                Supplier invoices are checked against approved project POs and queued cleanly for finance review before posting in AutoCount, eliminating re-keying errors and protecting project profitability.
+              </p>
+            </div>
+          </div>
+        </div>
+        <p class="mt-8 pt-5 border-t border-slate-100 text-xs italic text-slate-500">
+          Client details anonymised. Figures are illustrative targets based on roughly 260 solar panel enquiries a month in Peninsular Malaysia. Personal data is handled in line with Malaysia's Personal Data Protection Act 2010 (PDPA).
+        </p>
+      </div>
+    </section>
+
+    <!-- Bottom CTA Banner -->
+    <section id="cta" class="scroll-mt-24">
+      <div class="bg-gradient-to-br from-brand-900 via-brand-700 to-indigo-800 rounded-3xl p-8 sm:p-12 text-white shadow-xl relative overflow-hidden">
+        <div class="max-w-2xl relative z-10">
+          <span class="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-white/15 text-indigo-100 uppercase tracking-wider mb-4">
+            Build With JustSimple AI
+          </span>
+          <h2 class="text-2xl sm:text-4xl font-extrabold tracking-tight mb-4">
+            Ready to Automate Your Solar Quoting &amp; AutoCount Workflow?
+          </h2>
+          <p class="text-indigo-100 text-base sm:text-lg leading-relaxed mb-8">
+            Turn 260+ monthly solar panel enquiries into instant Solar ATAP estimates, branded formal PDF quotations, and organised AutoCount accounting—built around how your team actually sells.
+          </p>
+          <div class="flex flex-wrap items-center gap-4">
+            <a href="https://www.justsimple.ai/contact-us/" class="inline-flex items-center justify-center px-6 py-3.5 rounded-xl bg-white text-brand-900 font-bold text-sm sm:text-base hover:bg-indigo-50 transition shadow-md">
+              Book a Free AI Workflow Audit &rarr;
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Matching Footer -->
+  <footer class="border-t border-slate-200 bg-white py-10">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-slate-500">
+      <div class="flex items-center gap-2">
+        <span class="font-extrabold text-slate-900">justsimple<span class="text-brand-600">.ai</span></span>
+        <span>&bull;</span>
+        <span>AI Workflow Automation Case Study</span>
+      </div>
+      <div class="flex items-center gap-6">
+        <a href="https://www.justsimple.ai/" class="hover:text-brand-600 transition font-medium">justsimple.ai</a>
+        <button type="button" onclick="window.print()" class="no-print hover:text-brand-600 transition font-medium cursor-pointer">Print / Save PDF</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Interactive Walkthrough Script -->
+  <script>
+    const stages = {
+      calculator: {
+        mockup: `
+          <div class="flex items-center justify-between border-b border-slate-800 pb-4 mb-5">
+            <span class="text-xs font-mono uppercase tracking-wider text-brand-400">Tier 1 &bull; Instant Solar ATAP Calculator</span>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300">Replied in 12s</span>
+          </div>
+          <div class="space-y-4 text-sm">
+            <div class="bg-slate-800/90 border border-slate-700 rounded-2xl p-4">
+              <div class="text-xs font-mono text-slate-400 mb-1">Prospect Enquiry</div>
+              <p class="text-slate-100">"Hi, my monthly TNB bill is around RM 650 for a double-storey terrace. Roughly how much for solar?"</p>
+            </div>
+            <div class="bg-brand-600/20 border border-brand-500/40 rounded-2xl p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-mono text-brand-300 font-semibold">Instant Calculator Estimate (Solar ATAP)</span>
+                <span class="text-[11px] text-slate-300">Energy-charge offset</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2.5 text-center">
+                <div class="bg-slate-900/70 rounded-xl p-2.5 border border-slate-700/80">
+                  <span class="block text-[11px] text-slate-400">Est. System</span>
+                  <span class="font-bold text-white">8.0 – 9.6 kWp</span>
+                </div>
+                <div class="bg-slate-900/70 rounded-xl p-2.5 border border-slate-700/80">
+                  <span class="block text-[11px] text-slate-400">Est. Range</span>
+                  <span class="font-bold text-amber-300">RM 26k – 32k</span>
+                </div>
+                <div class="bg-slate-900/70 rounded-xl p-2.5 border border-slate-700/80">
+                  <span class="block text-[11px] text-slate-400">Est. Savings</span>
+                  <span class="font-bold text-emerald-300">RM 380–460 / month</span>
+                </div>
+              </div>
+              <p class="text-xs text-slate-300">Ready for an exact formal PDF quotation? Share your 5 quick property details to generate your custom proposal.</p>
+            </div>
+          </div>
+        `,
+        details: `
+          <span class="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-brand-50 text-brand-700 mb-4">Tier 1 &bull; Ask for Quote</span>
+          <h3 class="text-2xl font-bold text-slate-900 mb-3">Instant Calculator Reply for Every Enquiry</h3>
+          <p class="text-slate-600 text-sm leading-relaxed mb-5">
+            When any of the 260+ monthly prospects asks for a quote, the workflow runs a standard solar calculator aligned with Peninsular Malaysia's <strong>Solar ATAP (SEDA eATAP)</strong> rules—where export credits offset the energy charge only.
+          </p>
+          <ul class="space-y-3 text-sm text-slate-700">
+            <li class="flex items-start gap-2.5"><span class="text-emerald-600 font-bold">&#10003;</span><span>Answers 170+ early-stage enquiries a month automatically without pulling engineers off active jobs.</span></li>
+            <li class="flex items-start gap-2.5"><span class="text-emerald-600 font-bold">&#10003;</span><span>Sets realistic expectations on kWp size, investment range, and monthly TNB savings right away.</span></li>
+            <li class="flex items-start gap-2.5"><span class="text-emerald-600 font-bold">&#10003;</span><span>Smoothly invites interested homeowners into Tier 2 for a formal quotation.</span></li>
+          </ul>
+        `
+      },
+      intake: {
+        mockup: `
+          <div class="flex items-center justify-between border-b border-slate-800 pb-4 mb-5">
+            <span class="text-xs font-mono uppercase tracking-wider text-brand-400">Tier 2 &bull; Serious Buyer Checklist</span>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300">5 / 5 Details Complete</span>
+          </div>
+          <div class="space-y-2.5 text-sm">
+            <div class="flex items-center justify-between bg-slate-800/90 border border-slate-700 rounded-xl px-4 py-3">
+              <div>
+                <span class="block text-[11px] font-mono text-slate-400">01. HOME ADDRESS</span>
+                <span class="font-medium text-white">USJ 11, Subang Jaya, Selangor</span>
+              </div>
+              <span class="text-emerald-400 font-bold">&#10003;</span>
+            </div>
+            <div class="flex items-center justify-between bg-slate-800/90 border border-slate-700 rounded-xl px-4 py-3">
+              <div>
+                <span class="block text-[11px] font-mono text-slate-400">02. TYPE OF HOUSE</span>
+                <span class="font-medium text-white">Double-Storey Corner Terrace (Concrete Tile)</span>
+              </div>
+              <span class="text-emerald-400 font-bold">&#10003;</span>
+            </div>
+            <div class="flex items-center justify-between bg-slate-800/90 border border-slate-700 rounded-xl px-4 py-3">
+              <div>
+                <span class="block text-[11px] font-mono text-slate-400">03. MONTHLY ELECTRICITY USAGE</span>
+                <span class="font-medium text-white">RM 720 / month (~1,350 kWh avg)</span>
+              </div>
+              <span class="text-emerald-400 font-bold">&#10003;</span>
+            </div>
+            <div class="flex items-center justify-between bg-slate-800/90 border border-slate-700 rounded-xl px-4 py-3">
+              <div>
+                <span class="block text-[11px] font-mono text-slate-400">04. CONFIRMED SYSTEM TYPE</span>
+                <span class="font-medium text-white">Hybrid Solar + 10 kWh Battery Backup</span>
+              </div>
+              <span class="text-emerald-400 font-bold">&#10003;</span>
+            </div>
+            <div class="flex items-center justify-between bg-slate-800/90 border border-slate-700 rounded-xl px-4 py-3">
+              <div>
+                <span class="block text-[11px] font-mono text-slate-400">05. PAYMENT OPTION / INSTALMENT</span>
+                <span class="font-medium text-white">36-Month 0% Credit Card Instalment</span>
+              </div>
+              <span class="text-emerald-400 font-bold">&#10003;</span>
+            </div>
+          </div>
+        `,
+        details: `
+          <span class="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-brand-50 text-brand-700 mb-4">Tier 2 &bull; Buyer Qualification</span>
+          <h3 class="text-2xl font-bold text-slate-900 mb-3">Structured 5-Detail Intake for Serious Buyers</h3>
+          <p class="text-slate-600 text-sm leading-relaxed mb-5">
+            Formal PDF quotations are triggered only when a serious buyer supplies all <strong>5 required details</strong>—eliminating endless back-and-forth messaging and incomplete sales handoffs.
+          </p>
+          <ul class="space-y-3 text-sm text-slate-700">
+            <li class="flex items-start gap-2.5"><span class="text-emerald-600 font-bold">&#10003;</span><span>Captures exact roof context (home address &amp; house type) plus verified monthly TNB usage.</span></li>
+            <li class="flex items-start gap-2.5"><span class="text-emerald-600 font-bold">&#10003;</span><span>Confirms on-grid vs. hybrid battery preference and preferred cash or instalment plan upfront.</span></li>
+            <li class="flex items-start gap-2.5"><span class="text-emerald-600 font-bold">&#10003;</span><span>Filters 90+ high-intent buyers a month straight into automated formal proposal generation.</span></li>
+          </ul>
+        `
+      },
+      pdf: {
+        mockup: `
+          <div class="flex items-center justify-between border-b border-slate-800 pb-4 mb-5">
+            <span class="text-xs font-mono uppercase tracking-wider text-brand-400">Formal Branded PDF Quotation</span>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300">Delivered in 6 mins</span>
+          </div>
+          <div class="bg-white text-slate-900 rounded-2xl p-5 space-y-4 shadow-md">
+            <div class="flex items-start justify-between border-b border-slate-200 pb-3">
+              <div>
+                <span class="block text-xs font-bold uppercase tracking-wider text-brand-600">Formal Solar Quotation</span>
+                <span class="block text-base font-extrabold text-slate-900">10.4 kWp Hybrid Solar Package</span>
+                <span class="block text-xs text-slate-500">Prepared for Residence at USJ 11, Subang Jaya</span>
+              </div>
+              <span class="font-mono text-xs bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg">QT-2026-0842</span>
+            </div>
+            <div class="space-y-2 text-xs">
+              <div class="flex justify-between py-1 border-b border-slate-100">
+                <span class="text-slate-600">Solar Panels (18x 580W Tier-1 Mono)</span>
+                <span class="font-mono font-semibold">Included</span>
+              </div>
+              <div class="flex justify-between py-1 border-b border-slate-100">
+                <span class="text-slate-600">Hybrid Inverter &amp; 10 kWh LiFePO4 Battery</span>
+                <span class="font-mono font-semibold">Included</span>
+              </div>
+              <div class="flex justify-between py-1 border-b border-slate-100">
+                <span class="text-slate-600">Mounting, Cabling, Installation &amp; Solar ATAP Filing</span>
+                <span class="font-mono font-semibold">Included</span>
+              </div>
+              <div class="flex justify-between pt-2 text-sm font-bold text-slate-900">
+                <span>Total Package (36-Month Instalment Option)</span>
+                <span class="font-mono text-brand-700">RM 42,800</span>
+              </div>
+            </div>
+            <div class="rounded-xl bg-brand-50 px-3.5 py-2.5 text-[11px] text-brand-900 flex items-center justify-between">
+              <span><strong>Solar ATAP ROI Summary</strong> &amp; Warranty Schedule Attached</span>
+              <span class="font-mono font-semibold text-brand-700">PDF Ready</span>
+            </div>
+          </div>
+        `,
+        details: `
+          <span class="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-brand-50 text-brand-700 mb-4">Automated Proposal Engine</span>
+          <h3 class="text-2xl font-bold text-slate-900 mb-3">Branded Formal PDF Delivered in Minutes</h3>
+          <p class="text-slate-600 text-sm leading-relaxed mb-5">
+            Once all 5 details are received, the workflow merges verified pricing from panel, battery, inverter, and installer rate cards—locking foreign-currency quotes to the Bank Negara Malaysia daily rate—and assembles a branded PDF quotation.
+          </p>
+          <ul class="space-y-3 text-sm text-slate-700">
+            <li class="flex items-start gap-2.5"><span class="text-emerald-600 font-bold">&#10003;</span><span>Includes tailored on-grid or hybrid equipment specs, Solar ATAP savings breakdown, and instalment terms.</span></li>
+            <li class="flex items-start gap-2.5"><span class="text-emerald-600 font-bold">&#10003;</span><span>Routes custom commercial discounts for quick manager approval before the PDF goes out.</span></li>
+            <li class="flex items-start gap-2.5"><span class="text-emerald-600 font-bold">&#10003;</span><span>Cuts formal quote turnaround from 2–3 business days to under 10 minutes.</span></li>
+          </ul>
+        `
+      },
+      autocount: {
+        mockup: `
+          <div class="flex items-center justify-between border-b border-slate-800 pb-4 mb-5">
+            <span class="text-xs font-mono uppercase tracking-wider text-brand-400">Project Milestones &amp; AutoCount Review Queue</span>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/20 text-amber-300">Ready for Finance Review</span>
+          </div>
+          <div class="space-y-4 text-sm">
+            <div class="bg-slate-800/90 border border-slate-700 rounded-2xl p-4">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-mono text-slate-400">ACTIVE PROJECT: SOL-2026-0142</span>
+                <span class="text-xs font-semibold text-emerald-400">Stage 3 of 7</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2 text-[11px]">
+                <div class="rounded-lg bg-emerald-500/20 border border-emerald-500/30 px-2.5 py-1.5 text-emerald-200 font-medium">1. Site Survey &#10003;</div>
+                <div class="rounded-lg bg-emerald-500/20 border border-emerald-500/30 px-2.5 py-1.5 text-emerald-200 font-medium">2. Design &#10003;</div>
+                <div class="rounded-lg bg-brand-500/30 border border-brand-400/50 px-2.5 py-1.5 text-white font-semibold">3. Solar ATAP</div>
+              </div>
+            </div>
+            <div class="bg-slate-800/90 border border-slate-700 rounded-2xl p-4 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-mono text-brand-300">SUPPLIER INVOICE MATCHED (2-WAY PO CHECK)</span>
+                <span class="text-[11px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-semibold">Exact Match</span>
+              </div>
+              <div class="flex justify-between text-xs text-slate-300">
+                <span>10 kWh LiFePO4 Battery Module (x1)</span>
+                <span class="font-mono font-semibold text-white">RM 9,800.00</span>
+              </div>
+              <div class="pt-2 border-t border-slate-700 flex items-center justify-between text-[11px] text-slate-400">
+                <span>Queued for AutoCount Review &amp; Posting</span>
+                <span class="font-mono text-amber-300">Project Tagged</span>
+              </div>
+            </div>
+          </div>
+        `,
+        details: `
+          <span class="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-brand-50 text-brand-700 mb-4">Project &amp; Finance Sync</span>
+          <h3 class="text-2xl font-bold text-slate-900 mb-3">Milestone Tracking &amp; AutoCount Review Queue</h3>
+          <p class="text-slate-600 text-sm leading-relaxed mb-5">
+            When a customer signs the formal quotation, the workflow opens a live project record—tracking progress from Site Survey through <strong>Solar ATAP (SEDA eATAP)</strong> filing to handover—while keeping accounts in full control.
+          </p>
+          <ul class="space-y-3 text-sm text-slate-700">
+            <li class="flex items-start gap-2.5"><span class="text-emerald-600 font-bold">&#10003;</span><span>Alerts installers with the confirmed BOM and triggers progress billing at deposit, delivery, and commissioning milestones.</span></li>
+            <li class="flex items-start gap-2.5"><span class="text-emerald-600 font-bold">&#10003;</span><span>Matches incoming supplier invoices against project POs and flags any price or quantity mismatch immediately.</span></li>
+            <li class="flex items-start gap-2.5"><span class="text-emerald-600 font-bold">&#10003;</span><span>Sends verified entries to an <strong>AutoCount review queue</strong> before posting.</span></li>
+          </ul>
+        `
+      }
+    };
+
+    function selectStage(stageKey) {
+      const data = stages[stageKey];
+      if (!data) return;
+
+      document.getElementById('stage-mockup').innerHTML = data.mockup;
+      document.getElementById('stage-details').innerHTML = data.details;
+
+      document.querySelectorAll('.stage-tab').forEach((btn) => {
+        const isActive = btn.getAttribute('data-stage') === stageKey;
+        btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+        const label = btn.querySelector('span:first-child');
+
+        if (isActive) {
+          btn.className = 'stage-tab text-left p-4 rounded-2xl border-2 border-brand-600 bg-brand-50/70 transition cursor-pointer';
+          label.className = 'block font-mono text-xs font-semibold text-brand-700 mb-1';
+        } else {
+          btn.className = 'stage-tab text-left p-4 rounded-2xl border border-slate-200 bg-white hover:border-brand-300 transition cursor-pointer';
+          label.className = 'block font-mono text-xs font-semibold text-slate-500 mb-1';
+        }
+      });
+    }
+
+    // Initialize default tab on page load
+    window.addEventListener('DOMContentLoaded', () => {
+      selectStage('calculator');
+    });
+  </script>
+</body>
+</html>

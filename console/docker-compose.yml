@@ -1,0 +1,25 @@
+# Solar Sales Console on vps1, next to n8n and the solar-quote bot.
+# It joins admin-backend_default, the network hermes-n8n-vps and the bot containers share,
+# so it reaches them by container name. Copy .env.example to .env and fill it in first.
+services:
+  solar-console:
+    build: .
+    container_name: solar-console
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        format: raw        # values used as-is: the CRM password contains "$", which compose would otherwise expand
+    volumes:
+      - solar-console-data:/data          # audit log of staff actions
+    networks: [admin-backend_default]
+    # Put it behind traefik with HTTPS (set COOKIE_SECURE=1), or reach it via an SSH tunnel:
+    #   ssh -L 8095:127.0.0.1:8095 vps1   → http://localhost:8095
+    ports:
+      - "127.0.0.1:8095:8080"
+
+volumes:
+  solar-console-data:
+
+networks:
+  admin-backend_default:
+    external: true

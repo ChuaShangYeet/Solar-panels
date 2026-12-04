@@ -1,0 +1,651 @@
+{
+  "id": "SALESQ04ROOF0001",
+  "name": "SQ-04 Roof Check & Staff Hand-off",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "sales-roof-check",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "5a1e0004-0000-4000-8000-000000000001",
+      "name": "Roof Check Request",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "notes": "From SQ-01 when the customer gave an address",
+      "notesInFlow": true,
+      "webhookId": "5a1e0004-aaaa-4000-8000-0000000000a4"
+    },
+    {
+      "parameters": {
+        "jsCode": "// SQ-04 · Check & Prepare\n// Called by SQ-01 when a customer gives an address instead of a roof size.\n// Automatic roof estimate needs $env.GOOGLE_SOLAR_API_KEY (Geocoding + Solar API enabled).\n// Without it, or when the result isn't trustworthy, the request goes to staff.\nconst req = $input.first().json;\nconst headers = req.headers || {};\nconst secret = $env.N8N_FORWARD_SECRET || '';\nif (!secret || headers['x-webhook-secret'] !== secret) return [];\nconst b = req.body || {};\nconst phone = String(b.phone || '').replace(/\\D/g, '');\nif (!phone || !b.address) return [];\nif (!/^http:\\/\\/[a-z0-9-]+:3200$/.test(String(b.bot_url || ''))) return [];\nreturn [{ json: {\n  phone,\n  jid: String(b.jid || ''),\n  bot_url: b.bot_url,\n  lang: ['en', 'ms', 'zh'].includes(b.lang) ? b.lang : 'en',\n  address: String(b.address).slice(0, 300),\n  customer_name: String(b.customer_name || '').slice(0, 100),\n  project: b.project || {},\n  has_key: !!($env.GOOGLE_SOLAR_API_KEY || ''),\n} }];\n"
+      },
+      "id": "5a1e0004-0000-4000-8000-000000000002",
+      "name": "Check & Prepare",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.has_key }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          }
+        },
+        "options": {}
+      },
+      "id": "5a1e0004-0000-4000-8000-000000000003",
+      "name": "Have Google Key?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "notes": "env GOOGLE_SOLAR_API_KEY",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://maps.googleapis.com/maps/api/geocode/json",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 30000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "address",
+              "value": "={{ $json.address }}"
+            },
+            {
+              "name": "region",
+              "value": "my"
+            },
+            {
+              "name": "components",
+              "value": "country:MY"
+            },
+            {
+              "name": "key",
+              "value": "={{ $env.GOOGLE_SOLAR_API_KEY }}"
+            }
+          ]
+        }
+      },
+      "id": "5a1e0004-0000-4000-8000-000000000004",
+      "name": "Geocode Address",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        -120
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://solar.googleapis.com/v1/buildingInsights:findClosest",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 30000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "location.latitude",
+              "value": "={{ $json.results?.[0]?.geometry?.location?.lat || 0 }}"
+            },
+            {
+              "name": "location.longitude",
+              "value": "={{ $json.results?.[0]?.geometry?.location?.lng || 0 }}"
+            },
+            {
+              "name": "requiredQuality",
+              "value": "BASE"
+            },
+            {
+              "name": "key",
+              "value": "={{ $env.GOOGLE_SOLAR_API_KEY }}"
+            }
+          ]
+        }
+      },
+      "id": "5a1e0004-0000-4000-8000-000000000005",
+      "name": "Solar API Roof",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        -120
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// SQ-04 · Evaluate Roof — trust the satellite estimate only when it is clearly about this building.\nconst b = $('Check & Prepare').first().json;\nconst geo = $('Geocode Address').first().json || {};\nconst sol = $('Solar API Roof').first().json || {};\nconst PANEL_M2 = 2.69;                    // 620 W panel, same as the CRM spec\nconst RANGE = { home: [15, 400], shop: [15, 1500], factory: [30, 20000], other: [15, 20000] };\n\nlet ok = false, reason = '', area = 0, maxPanels = 0;\nconst g = (geo.results || [])[0];\nif (geo.status !== 'OK' || !g) reason = `geocode: ${geo.status || geo.error?.message || 'failed'}`;\nelse if (g.partial_match || g.geometry?.location_type !== 'ROOFTOP') reason = `geocode not precise (${g.geometry?.location_type || '?'}${g.partial_match ? ', partial' : ''})`;\nelse if (!sol.solarPotential) reason = `solar api: ${sol.error?.message || 'no data'}`.slice(0, 200);\nelse {\n  area = Number(sol.solarPotential.maxArrayAreaMeters2 || 0);\n  maxPanels = Math.floor(area / PANEL_M2);\n  const [lo, hi] = RANGE[b.project.type] || RANGE.other;\n  if (!(area >= lo && area <= hi)) reason = `roof area ${Math.round(area)} m² outside plausible range ${lo}-${hi} m² (shared terrace roof?)`;\n  else if (maxPanels < 4) reason = `room for only ${maxPanels} panels`;\n  else ok = true;\n}\nreturn [{ json: { ok, reason, area_m2: Math.round(area), max_panels: maxPanels, source: 'google_solar_api' } }];\n"
+      },
+      "id": "5a1e0004-0000-4000-8000-000000000006",
+      "name": "Evaluate Roof",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        -120
+      ],
+      "notes": "Trust only a precise, plausible single-building result",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { ok: false, reason: 'automatic roof check not configured (no GOOGLE_SOLAR_API_KEY)', area_m2: 0, max_panels: 0 } }];"
+      },
+      "id": "5a1e0004-0000-4000-8000-000000000007",
+      "name": "No Google Key",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          }
+        },
+        "options": {}
+      },
+      "id": "5a1e0004-0000-4000-8000-000000000008",
+      "name": "Roof OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/sales-chat",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-webhook-secret",
+              "value": "={{ $env.N8N_FORWARD_SECRET }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ event: 'roof_result', from: $('Check & Prepare').first().json.phone, ok: true, area_m2: $json.area_m2, max_panels: $json.max_panels, source: $json.source }) }}"
+      },
+      "id": "5a1e0004-0000-4000-8000-000000000009",
+      "name": "Send Roof Result",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        -120
+      ],
+      "notes": "SQ-01 sizes the system and sends the proposal",
+      "notesInFlow": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// SQ-04 · Prepare Staff Case — text for the SuiteCRM Case and the staff WhatsApp alert.\n// CONFIG.STAFF_WA: staff WhatsApp number(s) to alert, comma separated digits (empty = CRM case only).\nconst CONFIG = {\n  STAFF_WA: '',   // staff WhatsApp number in digits, e.g. '60123456789'. Empty = no alert. (Redacted in this public copy.)\n  FORM_URL: 'https://n8n.example.com/form/solar-proposal',\n};\nconst b = $('Check & Prepare').first().json;\nconst r = $input.first().json;\nconst p = b.project || {};\nconst caseNo = 'SZ-' + Math.random().toString(36).slice(2, 8).toUpperCase();\nconst yesNo = v => (v === true ? 'yes' : v === false ? 'no' : 'not stated');\nconst desc = [\n  `Solar sizing needed — case ${caseNo}`,\n  `Customer WhatsApp: +${b.phone}${b.customer_name ? ' (' + b.customer_name + ')' : ''}`,\n  `Address: ${b.address}`,\n  `Map: https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.address)}`,\n  `Project type: ${p.type || 'not stated'}`,\n  `Monthly usage: ${p.monthly_kwh ? p.monthly_kwh + ' kWh' : p.monthly_bill_rm ? 'RM' + p.monthly_bill_rm + ' bill' : 'not stated'}`,\n  `Roof type: ${p.roof_type || 'not stated'} · Supply phase: ${p.phase || 'not stated'} · Battery: ${yesNo(p.battery)}`,\n  `Why automatic sizing failed: ${r.reason || 'unknown'}`,\n  '',\n  `To reply: open ${CONFIG.FORM_URL}, enter case ${caseNo} and the product lines (PART-NUMBER x QTY).`,\n  'The customer gets the list on WhatsApp and can customise it and ask for a quotation.',\n].join('\\n');\nconst staff = CONFIG.STAFF_WA.split(',').map(x => x.replace(/\\D/g, '')).filter(Boolean);\nreturn [{ json: {\n  case_no: caseNo,\n  case_name: `[SOLAR-SIZING] ${caseNo} +${b.phone}`.slice(0, 100),\n  description: desc,\n  staff_to: staff[0] || '',\n  staff_text: `☀️ New solar sizing request ${caseNo}\\nCustomer +${b.phone}\\n${b.address}\\nUsage: ${p.monthly_kwh ? p.monthly_kwh + ' kWh' : p.monthly_bill_rm ? 'RM' + p.monthly_bill_rm : '?'} · Roof: ${p.roof_type || '?'} · Phase: ${p.phase || '?'}\\nReply via ${CONFIG.FORM_URL}`,\n} }];\n"
+      },
+      "id": "5a1e0004-0000-4000-8000-00000000000a",
+      "name": "Prepare Staff Case",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        120
+      ],
+      "notes": "CONFIG.STAFF_WA = staff WhatsApp to alert",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUITECRM_URL }}/Api/access_token",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 30000
+        },
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "grant_type",
+              "value": "password"
+            },
+            {
+              "name": "client_id",
+              "value": "={{ $env.SUITECRM_OAUTH_CLIENT_ID }}"
+            },
+            {
+              "name": "client_secret",
+              "value": "={{ $env.SUITECRM_OAUTH_CLIENT_SECRET }}"
+            },
+            {
+              "name": "username",
+              "value": "={{ $env.SUITECRM_USER }}"
+            },
+            {
+              "name": "password",
+              "value": "={{ $env.SUITECRM_PASS }}"
+            }
+          ]
+        }
+      },
+      "id": "5a1e0004-0000-4000-8000-00000000000b",
+      "name": "CRM Token",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        120
+      ],
+      "notes": "Logs in to SuiteCRM",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SUITECRM_URL }}/Api/V8/module",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 30000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('CRM Token').first().json.access_token }}"
+            },
+            {
+              "name": "Accept",
+              "value": "application/vnd.api+json"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/vnd.api+json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ data: { type: 'Cases', attributes: { name: $('Prepare Staff Case').first().json.case_name, description: $('Prepare Staff Case').first().json.description, priority: 'P2', status: 'New', assigned_user_id: '585e65e5-74b6-446c-ad5d-5b2cc7dac5c5' } } }) }}"
+      },
+      "id": "5a1e0004-0000-4000-8000-00000000000c",
+      "name": "Create CRM Case",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1980,
+        120
+      ],
+      "notes": "Staff work queue in SuiteCRM",
+      "notesInFlow": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ !!$('Prepare Staff Case').first().json.staff_to }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          }
+        },
+        "options": {}
+      },
+      "id": "5a1e0004-0000-4000-8000-00000000000d",
+      "name": "Alert Staff?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Check & Prepare').first().json.bot_url }}/send",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 30000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-webhook-secret",
+              "value": "={{ $env.N8N_FORWARD_SECRET }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ to: $('Prepare Staff Case').first().json.staff_to, text: $('Prepare Staff Case').first().json.staff_text }) }}"
+      },
+      "id": "5a1e0004-0000-4000-8000-00000000000e",
+      "name": "WhatsApp Staff",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2420,
+        40
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/sales-chat",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-webhook-secret",
+              "value": "={{ $env.N8N_FORWARD_SECRET }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ event: 'staff_pending', from: $('Check & Prepare').first().json.phone, case_no: $('Prepare Staff Case').first().json.case_no }) }}"
+      },
+      "id": "5a1e0004-0000-4000-8000-00000000000f",
+      "name": "Tell Customer: Staff",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2640,
+        120
+      ],
+      "notes": "SQ-01 tells the customer an engineer will reply",
+      "notesInFlow": true,
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Roof Check Request": {
+      "main": [
+        [
+          {
+            "node": "Check & Prepare",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check & Prepare": {
+      "main": [
+        [
+          {
+            "node": "Have Google Key?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Have Google Key?": {
+      "main": [
+        [
+          {
+            "node": "Geocode Address",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Google Key",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Geocode Address": {
+      "main": [
+        [
+          {
+            "node": "Solar API Roof",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Solar API Roof": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Roof",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate Roof": {
+      "main": [
+        [
+          {
+            "node": "Roof OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "No Google Key": {
+      "main": [
+        [
+          {
+            "node": "Roof OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Roof OK?": {
+      "main": [
+        [
+          {
+            "node": "Send Roof Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Staff Case",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Staff Case": {
+      "main": [
+        [
+          {
+            "node": "CRM Token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CRM Token": {
+      "main": [
+        [
+          {
+            "node": "Create CRM Case",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create CRM Case": {
+      "main": [
+        [
+          {
+            "node": "Alert Staff?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert Staff?": {
+      "main": [
+        [
+          {
+            "node": "WhatsApp Staff",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Tell Customer: Staff",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp Staff": {
+      "main": [
+        [
+          {
+            "node": "Tell Customer: Staff",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kuala_Lumpur",
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all"
+  },
+  "active": false,
+  "pinData": {}
+}
