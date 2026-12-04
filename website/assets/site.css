@@ -126,10 +126,8 @@ html.js .hero-a .fade:first-child:not(.on) { opacity: 0; }
 .money-in input:focus, .text-in:focus { outline: 3px solid var(--ink); outline-offset: 0; }
 input[type=range] { flex: 1; min-width: 160px; accent-color: var(--ink); height: 44px; }
 .roof-by { margin-top: 10px; }
-html.js #sizer[data-roof-by="area"] .when-address, html.js #sizer[data-roof-by="address"] .when-area { display: none; }
-/* With scripts off the form submits to index.php, which draws the slip; with scripts on it updates live. */
-#sizer .nojs-only { margin-top: 24px; }
-html.js .nojs-only { display: none; }
+#sizer[data-roof-by="area"] .when-address, #sizer[data-roof-by="address"] .when-area { display: none; }
+html:not(.js) .when-address { display: none; }
 
 .slip-field {
   grid-column: 7 / 13; background: var(--ink); color: var(--paper);

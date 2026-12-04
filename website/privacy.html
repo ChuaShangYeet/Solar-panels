@@ -1,14 +1,19 @@
-<?php
-declare(strict_types=1);
-require __DIR__ . '/includes/sizing.php';
-$title = 'Privacy notice (PDPA 2010) | Bumbung Cerah Solar';
-$description = "How Bumbung Cerah Solar handles what you send us on WhatsApp, under Malaysia's Personal Data Protection Act 2010.";
-include __DIR__ . '/includes/head.php';
-?>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy notice (PDPA 2010) | Bumbung Cerah Solar</title>
+<meta name="description" content="How Bumbung Cerah Solar handles what you send us on WhatsApp, under Malaysia's Personal Data Protection Act 2010.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400;1,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/site.css">
+</head>
 <body>
 <header class="plain-top">
-  <a class="name" href="index.php">Bumbung Cerah Solar</a>
-  <a class="btn" data-wa href="<?= wa_link() ?>">Chat on WhatsApp</a>
+  <a class="name" href="index.html">Bumbung Cerah Solar</a>
+  <a class="btn" data-wa href="https://wa.me/601158585878">Chat on WhatsApp</a>
 </header>
 <main class="grid doc">
   <h1>Privacy notice</h1>
@@ -40,4 +45,11 @@ include __DIR__ . '/includes/head.php';
   <h2>Your rights</h2>
   <p>You can ask to see, correct or delete your data at any time. Send the request on WhatsApp or type “agent” and our team will handle it.</p>
 </main>
-<?php include __DIR__ . '/includes/footer.php'; ?>
+<footer class="foot">
+  <span class="what">Rooftop solar, Peninsular Malaysia</span>
+  <nav aria-label="Footer"><a href="index.html#size">Size my roof</a><a href="index.html#prices">Prices</a><a href="index.html#faq">Questions</a></nav>
+  <span class="end">© <span data-year>2026</span> Bumbung Cerah Solar</span>
+</footer>
+<script src="assets/site.js"></script>
+</body>
+</html>

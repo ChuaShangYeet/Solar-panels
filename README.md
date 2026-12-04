@@ -8,11 +8,11 @@ This repository holds the JustSimple AI case study about it, the products built 
 
 | Folder | What it is |
 |---|---|
-| [`case-study/`](case-study/) | The case study page (`index.php`, with its header, footer and tech-stack list in `includes/`), styled after the JustSimple AI case studies. `previous/` keeps the first version as plain HTML. |
+| [`case-study/`](case-study/) | The case study page (`index.html`), styled after the JustSimple AI case studies. Plain HTML, CSS and JavaScript: open it in a browser, no tools needed. `previous/` keeps the first version. |
 | [`n8n/`](n8n/) | The seven n8n workflows (SQ-01 to SQ-07) as importable JSON, the Code-node sources (`*.js`) and `build.py`, which regenerates the JSON from the sources. |
 | [`docs/`](docs/) | Plain-language guide to every workflow (`README.md`, `SQ-0x-*.md`), setup and deployment notes (`SETUP-AND-DEPLOY.md`), the flow diagram, the solar sizing research and two sample quotation PDFs. |
 | [`console/`](console/) | **Solar Desk**, the staff console: sizing cases, live chats, quotations, catalogue, and sending engineer proposals to WhatsApp. Plain PHP 8 on Apache, no Composer packages, Docker files included. |
-| [`website/`](website/) | The installer's customer website (sample brand "Bumbung Cerah Solar"): calculator, systems, quotation steps, FAQ, PDPA privacy notice. PHP pages with shared includes; the calculator also works with JavaScript off. |
+| [`website/`](website/) | The installer's customer website (sample brand "Bumbung Cerah Solar"): calculator, systems, quotation steps, FAQ, PDPA privacy notice. Plain HTML, CSS and JavaScript, no tools needed. |
 
 ## The system
 
@@ -20,7 +20,7 @@ This repository holds the JustSimple AI case study about it, the products built 
 |---|---|
 | WhatsApp connection | Baileys (`@whiskeysockets/baileys`), message pacing with baileys-antiban, QR code linking with `qrcode` |
 | Bot program | Node.js, local database with sql.js |
-| Staff console and website | PHP 8 (Apache in Docker for the console) |
+| Staff console | PHP 8 on Apache, in Docker |
 | Workflows | n8n, SQ-01 Sales Chat · SQ-02 Build & Send Quote · SQ-03 Staff Proposal Form · SQ-04 Roof Check · SQ-05 Lead Log · SQ-06 Accepted Quote → Invoice + Project · SQ-07 Payments |
 | Understanding messages | DeepSeek (`deepseek-chat`). It labels messages only; prices and replies come from rules and the CRM. |
 | CRM | SuiteCRM V8 REST API: products, leads, contacts, accounts, quotes, opportunities, invoices, cases, projects |
@@ -30,16 +30,16 @@ This repository holds the JustSimple AI case study about it, the products built 
 
 Built and tested with SSH/scp, the Docker CLI, the n8n CLI (`import:workflow`, `publish:workflow`, `unpublish:workflow`), Python (`build.py`), the PHP CLI (`php -l`, `php -S`), Node.js syntax checks and CRM test scripts, conversation replay scripts with fake numbers, a browser for the forms and pages, and Docker Desktop with a localhost n8n.
 
-## Run things locally
+## Open the pages
 
-Everything here needs PHP 8.1 or newer. Case study and website, each with PHP's built-in server:
+**Case study and website:** no install needed. Open them online (GitHub Pages, updated a minute or two after each push):
 
-```
-php -S 127.0.0.1:8000 -t case-study
-php -S 127.0.0.1:8001 -t website
-```
+- Case study: https://chuashangyeet.github.io/Solar-panels/case-study/
+- Website: https://chuashangyeet.github.io/Solar-panels/website/
 
-Solar Desk in demo mode (made-up data, nothing is read from SuiteCRM or sent on WhatsApp; sign in with `demo` / `demo`):
+Or download the repository and double-click `case-study/index.html` or `website/index.html`.
+
+**Solar Desk** needs PHP 8.1 or newer. To run it in demo mode (made-up data, nothing is read from SuiteCRM or sent on WhatsApp; sign in with `demo` / `demo`):
 
 ```
 cd console
