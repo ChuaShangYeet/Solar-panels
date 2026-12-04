@@ -3,7 +3,7 @@
 A staff web interface over **SuiteCRM** and the **WhatsApp quotation bot** (601158585878, n8n SQ-01 to SQ-04).
 It reads everything live from the CRM and talks to the customer through the same bot and n8n flow, so nothing is copied or out of sync.
 
-Built 2026-11-30. Node 20+, no dependencies.
+Built 2026-11-30 in Node; rewritten 2026-12-04 in **plain PHP 8** (no Composer packages; uses curl, json and mbstring). The browser side is unchanged.
 
 ## What staff can do
 
@@ -34,12 +34,14 @@ Both n8n and the bot check the `x-webhook-secret` header (`N8N_FORWARD_SECRET`),
 ## Try it with demo data
 
 ```
-cd n8n-sales-quote/console
-CONSOLE_MOCK=1 node server.mjs        # PowerShell: $env:CONSOLE_MOCK=1; node server.mjs
+cd console
+CONSOLE_MOCK=1 php -S 127.0.0.1:8080 router.php      # PowerShell: $env:CONSOLE_MOCK=1; php -S 127.0.0.1:8080 router.php
 ```
-Open http://localhost:8080 and sign in as **demo / demo**. All data is made up; nothing reaches the CRM or WhatsApp.
+Open http://localhost:8080 and sign in as **demo / demo**. All data is made up; nothing reaches the CRM or WhatsApp. Demo changes (sent proposals, closed cases) are kept in `data/mock-state.json`; delete it to start over.
 
 ## Live on vps1 (deployed 2026-11-30)
+
+> The server still runs the **Node** version deployed on 2026-11-30. The PHP version in this folder answers every API call the same way (checked side by side in demo mode), but it has not been deployed or run against the live CRM yet. Deploying it is the same `docker compose up -d --build`; the `.env` and the audit volume carry over.
 
 - Folder `/docker/solar-console`, container `solar-console` (healthy, restart unless-stopped), on network `admin-backend_default`.
 - It listens on **127.0.0.1:8095** only (8080 was taken). Open it through a tunnel: `ssh -N -L 8095:127.0.0.1:8095 vps1`, then http://localhost:8095.
@@ -58,7 +60,7 @@ Open http://localhost:8080 and sign in as **demo / demo**. All data is made up; 
 
 ## Safety built in
 
-- Staff sign in (`CONSOLE_USERS`). Wrong passwords are limited to 10 tries per 15 min per IP. Cookies are HttpOnly, SameSite=Strict and signed.
+- Staff sign in (`CONSOLE_USERS`). If `SESSION_SECRET` is empty, a random key is kept in `data/secret.key`, so sign-ins survive restarts. Wrong passwords are limited to 10 tries per 15 min per IP. Cookies are HttpOnly, SameSite=Strict and signed.
 - Every write needs the `x-console` header, which blocks cross-site form posts.
 - A proposal is refused if a part number isn't in the CRM. If it breaks a sizing rule, staff must confirm "Send anyway". Both are logged.
 - WhatsApp sends from the console are capped at **30 an hour**, to protect the number from a WhatsApp ban.
@@ -66,7 +68,7 @@ Open http://localhost:8080 and sign in as **demo / demo**. All data is made up; 
 
 ## Good to know
 
-- **Sizing rules** in `public/rules.js` are copied from `CFG` in `../n8n/sq01-decide.js`. Change both together. Like the bot's rules, they need an installer's approval.
+- **Sizing rules** live in three places: `CFG` in `../n8n/sq01-decide.js` (the bot), `public/rules.js` (live checks in the browser) and `src/rules.php` (the check before sending). Change all three together. Like the bot's rules, they need an installer's approval.
 - **Chat memory** keeps the last 10 messages per customer: casual chats for 30 min, contact details for 24 h, solar cases for 14 days (SQ-01's rules). The console can't show more than that.
 - **Console messages bypass the bot.** SQ-01 doesn't know about them. If the customer replies, the bot answers from where the conversation was.
 - **Closing a case** in the console or in SuiteCRM doesn't clear the case from SQ-01's memory, so the bot may still say the engineer is working on it. The customer typing "cancel" clears both, as before.
@@ -76,7 +78,9 @@ Open http://localhost:8080 and sign in as **demo / demo**. All data is made up; 
 
 ## Files
 
-- `server.mjs`: HTTP server, sign-in, API routes, audit log
-- `lib/live.mjs`: SuiteCRM, n8n and bot connectors · `lib/mock.mjs`: demo data · `lib/shape.mjs`: record parsing
-- `public/`: the web interface (`app.js`, `style.css`), plus `rules.js`, which the browser and server share
-- `Dockerfile`, `docker-compose.yml`, `.env.example`
+- `src/app.php`: sign-in, API routes, rate limits, audit log · `public/api.php`: the front controller that loads it
+- `src/live.php`: SuiteCRM, n8n and bot connectors (curl) · `src/mock.php`: demo data · `src/shape.php`: record parsing · `src/rules.php`: sizing rules
+- `public/`: the web interface (`index.html`, `app.js`, `style.css`, `rules.js`)
+- `router.php`: routing for PHP's built-in server during development
+- `Dockerfile` (php:8.3-apache), `docker/apache.conf`, `docker-compose.yml`, `.env.example`
+- Files the console writes in `data/`: `audit.jsonl`, `secret.key`, `ratelimit.json`, `products-cache.json`, and in live mode `crm-token.json` and `crm-users.json` (caches)

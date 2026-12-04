@@ -1,0 +1,8 @@
+# Apache: the pages are PHP now. Old .html addresses still work.
+DirectoryIndex index.php
+Options -Indexes
+RewriteEngine On
+RewriteRule ^index\.html$ index.php [R=301,L]
+RewriteRule ^privacy\.html$ privacy.php [R=301,L]
+# includes/ holds page parts, not pages.
+RewriteRule ^includes/ - [F,L]

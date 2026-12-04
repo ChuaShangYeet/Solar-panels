@@ -1,29 +1,12 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AI Workflow Automation for Solar Installers: WhatsApp Quotation to Payment | JustSimple.ai</title>
-<meta name="description" content="Case study: a WhatsApp chatbot that sizes rooftop solar systems, sends CRM-priced PDF quotations, invoices on ACCEPT, collects instalments and opens the installation project. Built with Baileys, n8n, DeepSeek and SuiteCRM.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/case-study.css">
-<script>document.documentElement.classList.add('js')</script>
-</head>
-<body>
-
-<header class="bar">
-  <div class="bar-in">
-    <a class="logo" href="https://dev.justsimple.ai/" aria-label="JustSimple.ai home">JustSimple<span class="logo-ai">AI</span></a>
-    <nav class="bar-links" aria-label="Site">
-      <a href="https://dev.justsimple.ai/case-studies/">Case studies</a>
-      <a href="#showcase">Product</a>
-      <a href="#delivery">Tech stack</a>
-    </nav>
-    <a class="btn-black" href="https://dev.justsimple.ai/book-a-discovery-call/">Book a<span class="long"> Discovery</span> Call <span aria-hidden="true">&rarr;</span></a>
-  </div>
-</header>
+<?php
+// Case study: WhatsApp solar quotation bot. Page parts are in includes/, the stack and toolkit in includes/stack.php.
+declare(strict_types=1);
+function h($s): string { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
+require __DIR__ . '/includes/stack.php';
+$title = 'AI Workflow Automation for Solar Installers: WhatsApp Quotation to Payment | JustSimple.ai';
+$description = 'Case study: a WhatsApp chatbot that sizes rooftop solar systems, sends CRM-priced PDF quotations, invoices on ACCEPT, collects instalments and opens the installation project. Built with Baileys, n8n, DeepSeek, SuiteCRM and PHP.';
+include __DIR__ . '/includes/header.php';
+?>
 
 <section class="hero">
   <div class="wrap">
@@ -269,7 +252,7 @@
       <article class="panel panel-stone">
         <div class="panel-copy">
           <h3>Solar Desk, the engineer's console</h3>
-          <p>When the bot hands a roof to staff, the engineer opens the case and sees the customer, the address with a map link, why automatic sizing failed and the chat so far. They start from the bot's sizing, edit the lines against live CRM prices, and press send. The sizing rules are checked before anything leaves.</p>
+          <p>When the bot hands a roof to staff, the engineer opens the case and sees the customer, the address with a map link, why automatic sizing failed and the chat so far. They start from the bot's sizing, edit the lines against live CRM prices, and press send. The sizing rules are checked in the browser and again by the PHP back end before anything leaves.</p>
         </div>
         <figure class="wide"><img src="assets/shots/console-case.jpg" alt="Solar Desk case SZ-9EEL03: customer and site details on the left, the proposal with five product lines, 7.44 kWp and rule checks on the right" width="2880" height="1800" loading="lazy"></figure>
         <div class="pair">
@@ -281,7 +264,7 @@
       <article class="panel panel-sun">
         <div class="panel-copy">
           <h3>The customer website</h3>
-          <p>A small site for the installer (sample brand Bumbung Cerah Solar) that sends every visitor into the same WhatsApp flow: a bill calculator, the systems, the quotation steps and a PDPA privacy notice.</p>
+          <p>A small site for the installer (sample brand Bumbung Cerah Solar) that sends every visitor into the same WhatsApp flow: a bill calculator, the systems, the quotation steps and a PDPA privacy notice. The pages are PHP, so the calculator gives the same list even with JavaScript off.</p>
           <a class="text-link" href="https://github.com/ChuaShangYeet/Solar-panels/tree/main/website">Website source <span aria-hidden="true">&rarr;</span></a>
         </div>
         <div class="site-pair">
@@ -309,7 +292,7 @@
         <li>
           <span class="phase-tag">Phase 03 &bull; 30 Nov 2026</span>
           <h3>Staff console and website</h3>
-          <p>Shipped Solar Desk in Docker next to the bot, assigned new cases and quotes to the sales engineer, turned on staff WhatsApp alerts, and built the customer website around the same flow.</p>
+          <p>Shipped Solar Desk in Docker next to the bot (its back end now plain PHP 8), assigned new cases and quotes to the sales engineer, turned on staff WhatsApp alerts, and built the customer website around the same flow.</p>
         </li>
       </ol>
 
@@ -318,32 +301,18 @@
         <table class="stack">
           <thead><tr><th scope="col">Tool</th><th scope="col">What it does here</th></tr></thead>
           <tbody>
-            <tr><th scope="row">Baileys <code>@whiskeysockets/baileys</code></th><td>Keeps the WhatsApp connection open and receives text and voice messages.</td></tr>
-            <tr><th scope="row">baileys-antiban</th><td>Paces outgoing messages so the number behaves like a person, not a broadcaster.</td></tr>
-            <tr><th scope="row">Node.js</th><td>The bot program: a queue per customer, <code>/send</code> and <code>/quote/build</code> for n8n.</td></tr>
-            <tr><th scope="row">n8n</th><td>Seven workflows, SQ-01 to SQ-07: chat, quotation, engineer form, roof check, lead log, accepted quote, payments.</td></tr>
-            <tr><th scope="row">DeepSeek <code>deepseek-chat</code></th><td>Understands each message in English, Malay or Chinese and returns a label, never a price.</td></tr>
-            <tr><th scope="row">SuiteCRM V8 REST API</th><td>Products, leads, contacts, accounts, quotes, opportunities, invoices, cases and projects.</td></tr>
-            <tr><th scope="row">Google Geocoding + Solar API</th><td>Turns an address into a measured roof area, when the match is precise enough to trust.</td></tr>
-            <tr><th scope="row">pdfkit</th><td>Draws the quotation PDF with a Bill To block and every line.</td></tr>
-            <tr><th scope="row">Custom PDF writer in n8n <code>pdf-lib.js</code></th><td>Writes invoice and receipt PDFs inside the workflow, with no extra service.</td></tr>
-            <tr><th scope="row">Docker</th><td>Runs the bot, n8n and Solar Desk side by side on one VPS.</td></tr>
-            <tr><th scope="row">qrcode</th><td>Shows the QR code that links the installer's WhatsApp number to the bot.</td></tr>
-            <tr><th scope="row">sql.js</th><td>The bot's local database: message guard, rate limits, duplicates.</td></tr>
+<?php foreach ($stack as [$tool, $code, $role]): ?>
+            <tr><th scope="row"><?= h($tool) ?><?= $code ? ' <code>' . h($code) . '</code>' : '' ?></th><td><?= $role ?></td></tr>
+<?php endforeach ?>
           </tbody>
         </table>
       </div>
 
       <h3 class="sub">How it was built, tested and shipped</h3>
       <ul class="toolkit">
-        <li><b>SSH and scp</b> to reach the VPS and copy workflow files</li>
-        <li><b>Docker CLI</b> <code>docker cp</code>, <code>exec</code>, <code>restart</code> to deploy</li>
-        <li><b>n8n CLI</b> <code>import:workflow</code>, <code>publish:workflow</code>, <code>unpublish:workflow</code></li>
-        <li><b>Python</b> <code>build.py</code> turns the Code-node sources into importable workflows</li>
-        <li><b>Node.js</b> syntax checks and CRM test scripts before every import</li>
-        <li><b>Test replay scripts</b> that play whole conversations with fake numbers</li>
-        <li><b>A built-in browser pane</b> to check the form, console and payment pages</li>
-        <li><b>Docker Desktop</b> with a localhost n8n copy for safe exploring</li>
+<?php foreach ($toolkit as [$tool, $what]): ?>
+        <li><b><?= h($tool) ?></b> <?= $what ?></li>
+<?php endforeach ?>
       </ul>
     </section>
 
@@ -380,35 +349,4 @@
   </main>
 </div>
 
-<section class="cta">
-  <div class="wrap cta-in">
-    <div>
-      <h2>Put your quotations on WhatsApp</h2>
-      <p>We'll map how your team sizes and prices a job today, and show you which steps a bot can take over in the first two weeks. A 20-minute call, no hard sell.</p>
-    </div>
-    <div class="cta-actions">
-      <a class="btn-white" href="https://dev.justsimple.ai/book-a-discovery-call/">Book a Discovery Call <span aria-hidden="true">&rarr;</span></a>
-      <a class="btn-line" href="https://github.com/ChuaShangYeet/Solar-panels">See the source</a>
-    </div>
-  </div>
-</section>
-
-<footer class="foot">
-  <div class="wrap">
-    <p class="foot-name">JustSimple<span class="logo-ai">AI</span></p>
-    <div class="foot-cols">
-      <p>JustSimple.AI is your Malaysia &amp; Singapore based AI Growth Partner.</p>
-      <ul>
-        <li><a href="https://dev.justsimple.ai/case-studies/">All case studies</a></li>
-        <li><a href="https://dev.justsimple.ai/book-a-discovery-call/">Book a discovery call</a></li>
-        <li><a href="https://github.com/ChuaShangYeet/Solar-panels">Project source</a></li>
-      </ul>
-    </div>
-    <p class="credits">Photographs: "Solar panels on metal roof" by Wikideas1, CC0; "Taman Maklom, SPU District 20230307 075150" by Wiki Farazi, CC0; both via Wikimedia Commons. Product screens are from the demo system and show sample data.</p>
-    <p class="copy">&copy; 2026 JustSimple AI Automation Solution. All Rights Reserved.</p>
-  </div>
-</footer>
-
-<script src="assets/case-study.js"></script>
-</body>
-</html>
+<?php include __DIR__ . '/includes/footer.php'; ?>

@@ -1,16 +1,22 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bumbung Cerah Solar | Rooftop solar, sized and quoted on WhatsApp</title>
-<meta name="description" content="Answer six questions on WhatsApp and get a solar system sized from live prices, then the PDF quotation in the same chat. English, Bahasa Melayu or 中文. Peninsular Malaysia.">
-<meta name="theme-color" content="#0d2a1c">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400;1,500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/site.css">
-</head>
+<?php
+// Bumbung Cerah Solar, home page. The sizer is drawn here from the query string first, so it works
+// with scripts off (the form submits by GET); assets/site.js then redraws it live as answers change.
+declare(strict_types=1);
+require __DIR__ . '/includes/sizing.php';
+$in = sizer_input($_GET);
+// ' checked' on the radio button that matches the answer.
+function ck(string $name, string $value): string {
+    global $in;
+    $v = $name === 'battery' ? ($in['battery'] ? 'yes' : 'no') : (string)$in[$name];
+    return $v === $value ? ' checked' : '';
+}
+$size = size_system($in, $in['lang']);
+$needAddr = $in['roofBy'] === 'address' && $in['address'] === '';
+$sendHref = wa_link(first_message(['address' => $in['address'] ?: '…'] + $in, $in['lang']));
+$title = 'Bumbung Cerah Solar | Rooftop solar, sized and quoted on WhatsApp';
+$description = 'Answer six questions on WhatsApp and get a solar system sized from live prices, then the PDF quotation in the same chat. English, Bahasa Melayu or 中文. Peninsular Malaysia.';
+include __DIR__ . '/includes/head.php';
+?>
 <body>
 <a class="skip" href="#size">Skip to the sizer</a>
 
@@ -21,7 +27,7 @@
     <img class="fade" src="assets/img/taman-sungai-puyu.jpg" width="1600" height="1200" alt="Corner terrace houses with metal and tile roofs in Taman Sungai Puyu, Penang" loading="lazy">
     <div class="hero-phone">
       <p>Six answers on WhatsApp, a priced system back, then the PDF quotation in the same chat.</p>
-      <a class="btn" data-wa href="https://wa.me/601158585878">Chat on WhatsApp</a>
+      <a class="btn" data-wa href="<?= wa_link() ?>">Chat on WhatsApp</a>
     </div>
   </figure>
   <figure class="hero-b">
@@ -36,7 +42,7 @@
   <nav aria-label="Main">
     <a href="#chat">How it works</a>
     <a href="#prices">Prices</a>
-    <a class="btn" data-wa href="https://wa.me/601158585878">Chat on WhatsApp</a>
+    <a class="btn" data-wa href="<?= wa_link() ?>">Chat on WhatsApp</a>
   </nav>
 </header>
 
@@ -47,87 +53,73 @@
   <div class="size-intro" data-rise>
     <h2 class="h2" id="size-h">Size your roof like the bot</h2>
     <p>These are the six questions our WhatsApp bot asks. Answer them here and the slip shows the list it will send you, priced from the same product list and checked by the same Solar ATAP rules.</p>
-    <form id="sizer" data-roof-by="area" novalidate>
+    <form id="sizer" data-roof-by="<?= $in['roofBy'] ?>" method="get" action="index.php#size" novalidate>
       <fieldset>
         <legend>What is the project?</legend>
         <div class="seg">
-          <input type="radio" name="type" id="t-home" value="home" checked><label for="t-home">Home</label>
-          <input type="radio" name="type" id="t-shop" value="shop"><label for="t-shop">Shop</label>
-          <input type="radio" name="type" id="t-fac" value="factory"><label for="t-fac">Factory</label>
+          <input type="radio" name="type" id="t-home" value="home"<?= ck('type', 'home') ?>><label for="t-home">Home</label>
+          <input type="radio" name="type" id="t-shop" value="shop"<?= ck('type', 'shop') ?>><label for="t-shop">Shop</label>
+          <input type="radio" name="type" id="t-fac" value="factory"<?= ck('type', 'factory') ?>><label for="t-fac">Factory</label>
         </div>
       </fieldset>
       <fieldset>
         <legend><label for="bill">Your average monthly TNB bill</label></legend>
         <div class="bill">
-          <span class="money-in"><span>RM</span><input id="bill" name="bill" type="number" inputmode="numeric" min="50" max="50000" step="10" value="350"></span>
-          <input name="billRange" type="range" min="50" max="3000" step="10" value="350" aria-label="Monthly TNB bill">
+          <span class="money-in"><span>RM</span><input id="bill" name="bill" type="number" inputmode="numeric" min="50" max="50000" step="10" value="<?= num($in['bill']) ?>"></span>
+          <input name="billRange" type="range" min="50" max="3000" step="10" value="<?= num(min(3000, $in['bill'])) ?>" aria-label="Monthly TNB bill">
         </div>
       </fieldset>
       <fieldset>
         <legend>The roof for the panels</legend>
         <div class="seg">
-          <input type="radio" name="roofBy" id="r-area" value="area" checked><label for="r-area">I know the area</label>
-          <input type="radio" name="roofBy" id="r-addr" value="address"><label for="r-addr">Not sure: use my address</label>
+          <input type="radio" name="roofBy" id="r-area" value="area"<?= ck('roofBy', 'area') ?>><label for="r-area">I know the area</label>
+          <input type="radio" name="roofBy" id="r-addr" value="address"<?= ck('roofBy', 'address') ?>><label for="r-addr">Not sure: use my address</label>
         </div>
-        <div class="roof-by when-area"><label class="vh" for="area">Roof area in square metres</label><span class="money-in"><input id="area" name="area" type="number" inputmode="numeric" min="5" max="20000" value="60" style="width:6ch"><span style="padding-right:14px">m²</span></span></div>
-        <div class="roof-by when-address"><label class="vh" for="address">Property address</label><input class="text-in" id="address" name="address" type="text" autocomplete="street-address" placeholder="e.g. 12, Jalan Maklom 3, Butterworth"></div>
+        <div class="roof-by when-area"><label class="vh" for="area">Roof area in square metres</label><span class="money-in"><input id="area" name="area" type="number" inputmode="numeric" min="5" max="20000" value="<?= num($in['areaField']) ?>" style="width:6ch"><span style="padding-right:14px">m²</span></span></div>
+        <div class="roof-by when-address"><label class="vh" for="address">Property address</label><input class="text-in" id="address" name="address" type="text" autocomplete="street-address" placeholder="e.g. 12, Jalan Maklom 3, Butterworth" value="<?= h($in['addressField']) ?>"></div>
       </fieldset>
       <fieldset>
         <legend>Roof type</legend>
         <div class="seg">
-          <input type="radio" name="roof" id="f-metal" value="metal_deck"><label for="f-metal">Metal sheet</label>
-          <input type="radio" name="roof" id="f-tile" value="tile" checked><label for="f-tile">Tiles</label>
-          <input type="radio" name="roof" id="f-flat" value="flat"><label for="f-flat">Flat concrete</label>
+          <input type="radio" name="roof" id="f-metal" value="metal_deck"<?= ck('roof', 'metal_deck') ?>><label for="f-metal">Metal sheet</label>
+          <input type="radio" name="roof" id="f-tile" value="tile"<?= ck('roof', 'tile') ?>><label for="f-tile">Tiles</label>
+          <input type="radio" name="roof" id="f-flat" value="flat"<?= ck('roof', 'flat') ?>><label for="f-flat">Flat concrete</label>
         </div>
       </fieldset>
       <fieldset>
         <legend>Single- or three-phase supply?</legend>
         <div class="seg">
-          <input type="radio" name="phase" id="p-1" value="single"><label for="p-1">Single</label>
-          <input type="radio" name="phase" id="p-3" value="three"><label for="p-3">Three</label>
-          <input type="radio" name="phase" id="p-u" value="unsure" checked><label for="p-u">Not sure</label>
+          <input type="radio" name="phase" id="p-1" value="single"<?= ck('phase', 'single') ?>><label for="p-1">Single</label>
+          <input type="radio" name="phase" id="p-3" value="three"<?= ck('phase', 'three') ?>><label for="p-3">Three</label>
+          <input type="radio" name="phase" id="p-u" value="unsure"<?= ck('phase', 'unsure') ?>><label for="p-u">Not sure</label>
         </div>
       </fieldset>
       <fieldset>
         <legend>Battery backup?</legend>
         <div class="seg">
-          <input type="radio" name="battery" id="b-no" value="no" checked><label for="b-no">No</label>
-          <input type="radio" name="battery" id="b-yes" value="yes"><label for="b-yes">Yes</label>
+          <input type="radio" name="battery" id="b-no" value="no"<?= ck('battery', 'no') ?>><label for="b-no">No</label>
+          <input type="radio" name="battery" id="b-yes" value="yes"<?= ck('battery', 'yes') ?>><label for="b-yes">Yes</label>
         </div>
       </fieldset>
       <fieldset>
         <legend>Chat in</legend>
         <div class="seg">
-          <input type="radio" name="lang" id="l-en" value="en" checked><label for="l-en">English</label>
-          <input type="radio" name="lang" id="l-ms" value="ms"><label for="l-ms">Bahasa Melayu</label>
-          <input type="radio" name="lang" id="l-zh" value="zh"><label for="l-zh" lang="zh">中文</label>
+          <input type="radio" name="lang" id="l-en" value="en"<?= ck('lang', 'en') ?>><label for="l-en">English</label>
+          <input type="radio" name="lang" id="l-ms" value="ms"<?= ck('lang', 'ms') ?>><label for="l-ms">Bahasa Melayu</label>
+          <input type="radio" name="lang" id="l-zh" value="zh"<?= ck('lang', 'zh') ?>><label for="l-zh" lang="zh">中文</label>
         </div>
       </fieldset>
+      <button class="btn nojs-only" type="submit">Show my list</button>
     </form>
   </div>
 
   <div class="slip-field" aria-live="polite">
-    <div id="slip">
-      <p class="slip-head">Suggested solar system for you:</p>
-      <ul class="slip-rows">
-        <li><span>12 × Solar Panel 620W N-type</span><span>RM8,400.00</span></li>
-        <li><span>1 × On-grid Inverter 5kW 1-phase</span><span>RM4,200.00</span></li>
-        <li><span>12 × Mounting Kit – Tile Roof (per panel)</span><span>RM2,520.00</span></li>
-        <li><span>1 × Protection &amp; Cabling Kit 1-phase</span><span>RM1,800.00</span></li>
-        <li><span>7.44 × Installation &amp; Solar ATAP Application (per kWp)</span><span>RM6,696.00</span></li>
-      </ul>
-      <p class="slip-size">System size: 7.44 kWp (about 781 kWh/month)</p>
-      <ul class="slip-notes">
-        <li>Usage estimated from your bill: about 788 kWh/month.</li>
-        <li>I assumed single-phase supply — tell me if that's wrong.</li>
-        <li>Limited to 12 panels by the Solar ATAP cap for single-phase supply. A three-phase supply allows a bigger system.</li>
-      </ul>
-      <p class="slip-prelim">Preliminary — the final design is confirmed after a site survey. Are you OK with this list? Would you like a quotation?</p>
-      <p class="slip-total"><span>Estimated total</span><span>RM23,616.00</span></p>
+    <div id="slip" lang="<?= $in['lang'] ?>">
+<?php include __DIR__ . '/includes/slip.php' ?>
     </div>
     <div class="send">
-      <a class="btn" id="sendWa" href="https://wa.me/601158585878" target="_blank" rel="noopener">Send these answers on WhatsApp</a>
-      <p id="sendNote">Opens WhatsApp with your answers already typed. Press send and the bot replies with this list.</p>
+      <a class="btn" id="sendWa" href="<?= h($sendHref) ?>" target="_blank" rel="noopener"<?= $needAddr ? ' aria-disabled="true"' : '' ?>>Send these answers on WhatsApp</a>
+      <p id="sendNote"><?= $needAddr ? 'Type the address first, or switch to roof area.' : 'Opens WhatsApp with your answers already typed. Press send and the bot replies with this list.' ?></p>
     </div>
   </div>
 </section>
@@ -299,7 +291,7 @@ Estimated total: RM23,616.00</li>
     <p><b>Can I stop halfway?</b> Type “cancel”. It also closes any request waiting with our engineer.</p>
     <p><b>What happens when I accept?</b> We send the invoice, due in 30 days, and book the work: survey, SEDA and TNB application, equipment, installation, commissioning, handover.</p>
     <p><b>Do you work in Sabah or Sarawak?</b> Not yet. Solar ATAP covers Peninsular Malaysia, and so do our installation teams.</p>
-    <p><b>What do you keep?</b> Your messages and details, in our customer records, to prepare your quotation and installation. The <a class="link" href="privacy.html">privacy notice</a> has the rest.</p>
+    <p><b>What do you keep?</b> Your messages and details, in our customer records, to prepare your quotation and installation. The <a class="link" href="privacy.php">privacy notice</a> has the rest.</p>
   </div>
 </section>
 
@@ -308,8 +300,8 @@ Estimated total: RM23,616.00</li>
   <div class="say-it" data-rise>
     <p>Send us one message on WhatsApp and the bot asks you the rest.</p>
     <div class="acts">
-      <a class="btn" data-wa href="https://wa.me/601158585878">Chat on WhatsApp</a>
-      <a class="link" data-wa href="https://wa.me/601158585878">+60 11-5858 5878</a>
+      <a class="btn" data-wa href="<?= wa_link() ?>">Chat on WhatsApp</a>
+      <a class="link" data-wa href="<?= wa_link() ?>"><?= SITE_WHATSAPP_LABEL ?></a>
     </div>
   </div>
   <figure class="side">
@@ -323,17 +315,4 @@ Estimated total: RM23,616.00</li>
 </div>
 </main>
 
-<footer class="foot">
-  <span class="what">Rooftop solar, Peninsular Malaysia</span>
-  <nav aria-label="Footer">
-    <a href="#size">Size my roof</a>
-    <a href="#chat">How it works</a>
-    <a href="#prices">Prices</a>
-    <a href="#faq">Questions</a>
-  </nav>
-  <span class="end">© <span data-year>2026</span> Bumbung Cerah Solar · <a href="privacy.html">Privacy</a></span>
-</footer>
-
-<script src="assets/site.js"></script>
-</body>
-</html>
+<?php $onHome = true; include __DIR__ . '/includes/footer.php'; ?>
