@@ -1,6 +1,6 @@
 # SQ-06 Accepted Quote → Invoice + Project
 
-**n8n ID:** `SALESQ06ACCEPT01` · **Triggers:** webhook `/webhook/sales-accept` (SQ-01, customer replied ACCEPT) and Schedule **every 5 minutes** (staff accepted in the CRM)
+**n8n ID:** `SALESQ06ACCEPT01` · **Triggers:** *Called by SQ-01* (Execute Workflow; customer replied ACCEPT) and Schedule **every 5 minutes** (staff accepted in the CRM)
 
 New to n8n? Read [README.md](README.md) first.
 
@@ -53,8 +53,9 @@ Every run it also sets **Weighted Amount (RM)** = Amount × Probability on the 1
 | # | Node | Type | What it does |
 |---|---|---|---|
 | 1 | **Every 5 Minutes** | Schedule Trigger | The timer (staff acceptance, forecast sync). |
-| 1b | **Customer Accepted** | Webhook | Called by SQ-01 when the customer replies ACCEPT. Answers straight away; the work continues in the background. |
-| 2 | **Accepted Quotes** | Code | Does all the work above. Its output lists what it changed, so open **Executions** to see each run. |
+| 1b | **Called by SQ-01** | When Executed by Another Workflow | When the customer replies ACCEPT. SQ-01 doesn't wait for it. Both triggers then go through *Settings → Config → CRM Token*. |
+| 2 | **Accepted Quotes** | Code | Does all the work above. Its output lists what it changed, so open **Executions** to see each run. The WhatsApp messages it wants sent are in `events`. |
+| 3 | **Chat Events → Send to Chat (SQ-01)** | Split Out + Execute Workflow | Sends each message in `events` (invoice PDF, payment options) through SQ-01. |
 
 ## What you can safely change
 

@@ -49,6 +49,15 @@ const FORM = {
   address: { en: 'Address', ms: 'Alamat', zh: '地址' },
 };
 const form = keys => keys.map(k => `${FORM[k][lang] || FORM[k].en}${lang === 'zh' ? '：' : ':'} `).join('\n');
+const BILL_LBL = {
+  account: { en: 'Account no.', ms: 'No. akaun', zh: '账户号码' },
+  name: { en: 'Name', ms: 'Nama', zh: '姓名' },
+  tariff: { en: 'Tariff', ms: 'Tarif', zh: '电价类别' },
+  usage: { en: 'Usage', ms: 'Penggunaan', zh: '用电量' },
+  period: { en: 'Bill period', ms: 'Tempoh bil', zh: '账单期' },
+  date: { en: 'Bill date', ms: 'Tarikh bil', zh: '账单日期' },
+  premises: { en: 'Premises', ms: 'Premis', zh: '用电地址' },
+};
 const FIELD = {
   name: { en: 'name', ms: 'nama', zh: '姓名' },
   phone: { en: 'phone number', ms: 'nombor telefon', zh: '电话号码' },
@@ -84,6 +93,36 @@ const T = {
     en: `Here's your list:\n${list}\nTotal: ${tot}\nWould you like a quotation? You can also change a quantity, for example "make the first one 3".`,
     ms: `Ini senarai anda:\n${list}\nJumlah: ${tot}\nMahu sebut harga? Anda juga boleh ubah kuantiti, contohnya "yang pertama 3 unit".`,
     zh: `您的清单：\n${list}\n合计：${tot}\n需要报价吗？也可以修改数量，例如“第一款改成 3 台”。`,
+  }),
+  askBill: () => ({
+    en: 'Before I prepare the quotation, please send a photo or PDF of your latest electricity bill (TNB, SESB or SEB). We need it for every quotation, and the kWh on it helps us check the right system for your usage.',
+    ms: 'Sebelum saya sediakan sebut harga, sila hantar gambar atau PDF bil elektrik terkini anda (TNB, SESB atau SEB). Kami perlukannya untuk setiap sebut harga, dan kWh pada bil membantu kami memilih sistem yang sesuai.',
+    zh: '在准备报价单之前，请发送您最新电费单（TNB、SESB 或 SEB）的照片或 PDF。每份报价都需要电费单，单上的用电量（kWh）能帮我们确认适合您的系统。',
+  }),
+  askBillAgain: () => ({
+    en: 'I still need a photo or PDF of your latest electricity bill before I can prepare the quotation. Reply "agent" if you would like to talk to our team.',
+    ms: 'Saya masih perlukan gambar atau PDF bil elektrik terkini anda sebelum menyediakan sebut harga. Balas "ejen" jika mahu bercakap dengan pasukan kami.',
+    zh: '还需要您最新电费单的照片或 PDF 才能准备报价单。如需人工协助，请回复“人工”。',
+  }),
+  billRead: (prov, lines) => ({
+    en: `Thanks, I've read your ${prov} bill:\n${lines}\nIf anything is wrong, just tell me the right value.`,
+    ms: `Terima kasih, saya sudah baca bil ${prov} anda:\n${lines}\nJika ada yang salah, beritahu saya nilai yang betul.`,
+    zh: `谢谢，已读取您的 ${prov} 电费单：\n${lines}\n如有不对，请告诉我正确的数字。`,
+  }),
+  billNoKwh: () => ({
+    en: 'Thanks, I received your bill, but I could not read the kWh used. Please type the kWh shown on the bill (for example "620 kWh").',
+    ms: 'Terima kasih, bil anda sudah diterima, tetapi saya tidak dapat membaca kWh yang digunakan. Sila taip kWh pada bil (contohnya "620 kWh").',
+    zh: '谢谢，已收到您的电费单，但读不到用电量。请输入单上的用电量（例如“620 kWh”）。',
+  }),
+  notBill: () => ({
+    en: 'That does not look like an electricity bill. Please send a clear photo or the PDF of your latest TNB, SESB or SEB bill.',
+    ms: 'Itu nampaknya bukan bil elektrik. Sila hantar gambar yang jelas atau PDF bil TNB, SESB atau SEB terkini anda.',
+    zh: '这看起来不是电费单。请发送最新 TNB、SESB 或 SEB 电费单的清晰照片或 PDF。',
+  }),
+  billUnreadable: () => ({
+    en: 'Sorry, I could not read that file. Please send a clearer photo of the whole bill (good light, not blurry) or the PDF bill.',
+    ms: 'Maaf, saya tidak dapat membaca fail itu. Sila hantar gambar seluruh bil yang lebih jelas (cahaya terang, tidak kabur) atau bil PDF.',
+    zh: '抱歉，读不出这个文件。请发送更清晰的整张电费单照片（光线充足、不模糊）或 PDF 电费单。',
   }),
   pickOne: () => ({
     en: 'Which one would you like? Reply with the name or number.',
@@ -182,9 +221,9 @@ ${list}
   }),
   // ── Scenario 2 ──
   askProject: () => ({
-    en: 'Great, I can suggest a solar system for you! Please tell me:\n1) What is the project — home, shop or factory?\n2) Your average monthly TNB bill (RM) or kWh used\n3) The roof area for the panels — or, if you\'re not sure, the property address and I\'ll check the roof size\n4) Roof type: metal sheet, tiles or flat concrete?\n5) Single- or three-phase supply? (not sure is fine)\n6) Do you want battery backup?',
-    ms: 'Baik, saya boleh cadangkan sistem solar untuk anda! Sila beritahu:\n1) Projek apa — rumah, kedai atau kilang?\n2) Purata bil TNB bulanan (RM) atau kWh digunakan\n3) Keluasan bumbung untuk panel — atau jika tidak pasti, alamat premis dan saya akan semak saiz bumbung\n4) Jenis bumbung: zink/metal, genting atau konkrit rata?\n5) Bekalan satu fasa atau tiga fasa? (tidak pasti pun tak apa)\n6) Mahu bateri simpanan?',
-    zh: '好的，我可以为您推荐太阳能系统！请告诉我：\n1）项目类型——住家、店屋还是工厂？\n2）每月平均电费（RM）或用电量（kWh）\n3）可安装面板的屋顶面积——不确定的话，给我物业地址，我帮您查屋顶大小\n4）屋顶类型：铁皮、瓦片还是平顶水泥？\n5）单相还是三相电？（不确定也没关系）\n6）需要电池储能吗？',
+    en: 'Great, I can suggest a solar system for you! Please tell me:\n1) What is the project — home, shop or factory?\n2) Your average monthly TNB bill (RM) or kWh used (easiest: send a photo of your electricity bill)\n3) The roof area for the panels — or, if you\'re not sure, the property address and I\'ll check the roof size\n4) Roof type: metal sheet, tiles or flat concrete?\n5) Single- or three-phase supply? (not sure is fine)\n6) Do you want battery backup?',
+    ms: 'Baik, saya boleh cadangkan sistem solar untuk anda! Sila beritahu:\n1) Projek apa — rumah, kedai atau kilang?\n2) Purata bil TNB bulanan (RM) atau kWh digunakan (paling mudah: hantar gambar bil elektrik anda)\n3) Keluasan bumbung untuk panel — atau jika tidak pasti, alamat premis dan saya akan semak saiz bumbung\n4) Jenis bumbung: zink/metal, genting atau konkrit rata?\n5) Bekalan satu fasa atau tiga fasa? (tidak pasti pun tak apa)\n6) Mahu bateri simpanan?',
+    zh: '好的，我可以为您推荐太阳能系统！请告诉我：\n1）项目类型——住家、店屋还是工厂？\n2）每月平均电费（RM）或用电量（kWh）（最方便：直接发电费单照片）\n3）可安装面板的屋顶面积——不确定的话，给我物业地址，我帮您查屋顶大小\n4）屋顶类型：铁皮、瓦片还是平顶水泥？\n5）单相还是三相电？（不确定也没关系）\n6）需要电池储能吗？',
   }),
   // Customer answered only optional questions (project type, phase, battery): confirm them, then ask for the rest.
   projectNoted: (noted, list) => ({
@@ -337,6 +376,11 @@ const NOTE = {
     ms: `• Saya andaikan bekalan ${ph === 'single' ? 'satu' : 'tiga'} fasa — beritahu jika salah.`,
     zh: `• 我先假设是${ph === 'single' ? '单相' : '三相'}电，如不对请告诉我。`,
   }),
+  usageFromTnb: (kwh) => ({
+    en: `• Usage from your electricity bill: ${kwh} kWh/month.`,
+    ms: `• Penggunaan daripada bil elektrik anda: ${kwh} kWh/bulan.`,
+    zh: `• 根据您的电费单：每月用电 ${kwh} kWh。`,
+  }),
   usageFromBill: (kwh) => ({
     en: `• Usage estimated from your bill: about ${kwh} kWh/month.`,
     ms: `• Penggunaan dianggar daripada bil anda: kira-kira ${kwh} kWh/bulan.`,
@@ -408,8 +452,9 @@ function mergeDetails() {
   // The AI sometimes copies the person's name into company — ignore that.
   const coName = String(d.company || '').trim().toLowerCase();
   if (coName && coName === String(d.name || s.details.name || '').trim().toLowerCase()) d.company = null;
-  // A "no company" answer only counts once we have asked; before that the AI's "-" just means "not mentioned".
-  if (/^(-|skip|none|no)$/i.test(coName) && !s.companyAsked) d.company = null;
+  // A "no company" answer only counts once we have asked (the company question, or the details form,
+  // which has a company line); before that the AI's "-" just means "not mentioned".
+  if (/^(-|skip|none|no)$/i.test(coName) && !s.companyAsked && !s.formSent) d.company = null;
   if (d.company && String(d.company).trim()) {
     const co = String(d.company).trim();
     s.details.company = /^(-|skip|none|no|tiada|personal|home|rumah)$/i.test(co) ? '-' : co.replace(/\s+/g, ' ').slice(0, 100);
@@ -424,7 +469,7 @@ let closeCase = '';   // exact CRM Case name to close (customer cancelled while 
 let accept = null;    // customer accepted the quotation → SQ-06 makes the invoice
 let doc = null;       // PDF to send with the reply (invoice or receipt from SQ-06 / SQ-07)
 // Payment plans (same maths as pay-lib.js in SQ-06/SQ-07): interest added once to the total, equal months, the last one takes the rounding.
-const PAY_URL = String($env.WEBHOOK_URL || 'https://n8n.example.com/').replace(/\/?$/, '/') + 'webhook/solar-pay';
+const PAY_URL = $('Config').first().json.public_url + 'webhook/solar-pay';   // public_url in SQ Settings
 const RATES = { 3: 0, 6: 0, 9: 1, 12: 2 };   // % interest per plan, keep in step with pay-lib.js
 const planTotal = (total, n) => Math.round(total * (100 + (RATES[n] || 0))) / 100;
 const firstAmt = (total, n) => Math.floor(Math.round(planTotal(total, n) * 100) / n) / 100;
@@ -481,7 +526,10 @@ function detailsStep() {
     return t('askCompany');
   }
   if (!miss.length) return finish();
-  if (miss.length === 4) return t('askAll', form(['name', 'company', 'phone', 'email', 'address']));
+  if (miss.length === 4) {
+    s.formSent = true;
+    return t('askAll', form(['name', 'company', 'phone', 'email', 'address']));
+  }
   return t('askMissing', form(miss));
 }
 
@@ -531,6 +579,7 @@ function mergeProject() {
   // Address given as "details" while we were asking about the roof.
   if (!s.project.address && !s.project.roof_area_m2 && ai.details && ai.details.address) s.project.address = String(ai.details.address);
   if (p.roof_area_m2) { delete s.project.roof_max_panels; }
+  if (p.monthly_kwh) delete s.project.kwh_from_bill;
   if (p.address) { delete s.project.roof_max_panels; }
 }
 function missingProject() {
@@ -617,6 +666,7 @@ function plan(notes) {
   if (!panel) return null;
   const pk = panel.spec.watt / 1000;
   let kwh = Number(p.monthly_kwh) || 0;
+  if (kwh && p.kwh_from_bill) notes.push(note('usageFromTnb', kwh));
   if (!kwh && p.monthly_bill_rm) { kwh = Math.round(p.monthly_bill_rm / CFG.RM_PER_KWH); notes.push(note('usageFromBill', kwh)); }
   if (p.phase !== 'single' && p.phase !== 'three') notes.push(note('assumePhase', phaseOf()));
   const wanted = Math.max(CFG.MIN_PANELS, Math.ceil(kwh / CFG.YIELD_KWH_PER_KWP_MONTH / pk));
@@ -683,6 +733,7 @@ const NOTED = {
 function projectStep() {
   const wasIntake = s.state === 'project_intake';   // the 6 questions were already sent
   mergeProject();
+  applyBill();
   const miss = missingProject();
   if (miss.length) {
     s.state = 'project_intake';
@@ -710,6 +761,96 @@ function projectStep() {
   s.cart = cart;
   s.state = 'proposal';
   return proposal('propAuto', notes);
+}
+
+// ── Electricity bill ──
+// The bot reads the photo / PDF (OCR); the AI picks out the fields; only the kWh is used for sizing.
+let billLog = null;   // bill details + file for SQ-05 (saved as a Note on the CRM Lead)
+const billKwhMonth = b => {
+  const k = Number(b.kwh) || 0, d = Number(b.days) || 0;
+  return k > 0 ? Math.round(d >= 45 && d <= 70 ? k * 30 / d : k) : 0;   // two-month bills (SESB, SEB) → per month
+};
+function applyBill() {
+  const b = s.bill;
+  if (!b) return;
+  if (b.kwh_month > 0 && !(s.project.monthly_kwh > 0)) { s.project.monthly_kwh = b.kwh_month; s.project.kwh_from_bill = true; }
+  const tf = String(b.tariff || '');
+  if (!s.project.type) s.project.type = /domes|kediaman|residen/i.test(tf) ? 'home' : /komers|commerc|perdagangan|^\s*(B|C1|C2)\b/i.test(tf) ? 'shop'
+    : /industri|^\s*(D|E1|E2|E3)\b/i.test(tf) ? 'factory' : s.project.type;
+  if (!s.project.address && !(s.project.roof_area_m2 > 0) && b.premises_address) s.project.address = b.premises_address;
+}
+function billSummary(b) {
+  const L = k => BILL_LBL[k][lang] || BILL_LBL[k].en;
+  const per = b.period_from && b.period_to ? `${b.period_from} to ${b.period_to}` : '';
+  return [
+    b.account_no && `• ${L('account')}: ${b.account_no}`,
+    b.name && `• ${L('name')}: ${b.name}`,
+    b.tariff && `• ${L('tariff')}: ${b.tariff}`,
+    b.kwh && `• ${L('usage')}: ${b.kwh} kWh${b.kwh_month && b.kwh_month !== b.kwh ? ` (about ${b.kwh_month} kWh/month)` : ''}`,
+    per ? `• ${L('period')}: ${per}` : (b.bill_date && `• ${L('date')}: ${b.bill_date}`),
+    b.premises_address && `• ${L('premises')}: ${b.premises_address}`,
+  ].filter(Boolean).join('\n');
+}
+// A quotation can only start once we have the customer's bill.
+function startQuote() {
+  if (s.bill) return detailsStep();
+  s.billFor = 'quote';
+  s.state = 'need_bill';
+  return t('askBill');
+}
+// After the bill (or its kWh) arrives: carry on where the customer was.
+function afterBill() {
+  const forQuote = s.billFor === 'quote';
+  s.billFor = null;
+  if (forQuote && s.quoteKind === 'cart' && !s.cartPicked && s.cart.length) {
+    // A solar proposal was waiting: size it again from the real kWh; ask again only if the list changed.
+    applyBill();
+    const before = JSON.stringify(s.cart), notes = [], cart = plan(notes);
+    if (cart && JSON.stringify(cart) !== before) { s.cart = cart; s.state = 'proposal'; return proposal('propUpdated', notes); }
+    return detailsStep();
+  }
+  if (forQuote) return detailsStep();
+  if (s.state === 'proposal') {
+    applyBill();
+    const notes = [], cart = plan(notes);
+    if (cart) { s.cart = cart; return proposal('propUpdated', notes); }
+    return t('planFail');
+  }
+  if (['collect_details', 'offer_quote', 'pick_product'].includes(s.state)) return '';
+  // Bill sent on its own: it's a solar enquiry, so start (or continue) the system sizing.
+  if (s.state !== 'project_intake') { s.cart = []; s.cartPicked = false; }
+  return projectStep();
+}
+function billStep() {
+  const b = ai.bill || {};
+  if (!String(m.media.ocr_text || '').trim()) return t('billUnreadable');
+  if (b.is_bill !== true) return t('notBill');
+  const clean = v => (v === null || v === undefined || String(v).trim() === '' ? null : String(v).replace(/\s+/g, ' ').trim().slice(0, 200));
+  const bill = {
+    provider: ['TNB', 'SESB', 'SEB'].includes(b.provider) ? b.provider : 'electricity',
+    account_no: clean(b.account_no), name: clean(b.name), premises_address: clean(b.premises_address),
+    bill_date: clean(b.bill_date), period_from: clean(b.period_from), period_to: clean(b.period_to),
+    days: Number(b.days) > 0 ? Number(b.days) : null, tariff: clean(b.tariff),
+    kwh: Number(b.kwh) > 0 && Number(b.kwh) < 10000000 ? Math.round(Number(b.kwh)) : null,
+    at: new Date().toISOString().slice(0, 10),
+  };
+  // Page 2 of the same bill (sent the same day, same or unknown account): keep what page 1 already gave.
+  const old = s.bill;
+  if (old && old.at === bill.at && (!bill.account_no || !old.account_no || bill.account_no === old.account_no)) {
+    for (const k of Object.keys(bill)) if (bill[k] === null && old[k] !== null && old[k] !== undefined) bill[k] = old[k];
+  }
+  bill.kwh_month = billKwhMonth(bill);
+  s.bill = bill;
+  billLog = { ...bill, file: { base64: m.media.base64, mime: m.media.mime, file_name: m.media.file_name } };
+  if (bill.kwh_month > 0) { s.project.monthly_kwh = bill.kwh_month; s.project.kwh_from_bill = true; }
+  const head = t('billRead', bill.provider, billSummary(bill));
+  if (!bill.kwh) {
+    s.billPrevState = s.state;
+    s.state = 'need_kwh';
+    return head + '\n\n' + t('billNoKwh');
+  }
+  const next = afterBill();
+  return next ? head + '\n\n' + next : head;
 }
 
 // ── state machine ──
@@ -819,11 +960,25 @@ if (m.event === 'roof_result') {
   const openCase = s.waitingCase && s.case_no ? s.case_no : '';
   // Same name SQ-04 gives the case: "[SOLAR-SIZING] SZ-XXXXXX +<phone>"
   if (openCase) closeCase = `[SOLAR-SIZING] ${openCase} +${m.phone}`.slice(0, 100);
-  Object.assign(s, { state: 'idle', options: [], product: null, qty: 1, qtyGiven: false, cart: [], case_no: null, waitingCase: false, project: {} });
+  Object.assign(s, { state: 'idle', options: [], product: null, qty: 1, qtyGiven: false, cart: [], case_no: null, waitingCase: false, project: {}, billFor: null });
   reply = openCase ? t('cancelCase', openCase) : t('cancel');
 } else if (intent === 'agent') {
   s.state = 'idle';
   reply = t('agent');
+} else if (m.media) {
+  reply = billStep();
+} else if (s.state === 'need_kwh' && Number((ai.project || {}).monthly_kwh) > 0) {
+  // The kWh the OCR missed, typed by the customer.
+  const k = Math.round(Number(ai.project.monthly_kwh));
+  s.bill = { ...(s.bill || {}), kwh: k, days: null, kwh_month: k };
+  s.project.monthly_kwh = k; s.project.kwh_from_bill = true;
+  billLog = { ...s.bill, file: null };
+  s.state = s.billPrevState || 'idle';
+  reply = afterBill() || t('okQuote');
+} else if (s.state === 'need_kwh' && !['price_inquiry', 'browse_catalog', 'solar_project', 'choose_option'].includes(intent)) {
+  reply = t('billNoKwh');
+} else if (s.state === 'need_bill' && !['price_inquiry', 'browse_catalog', 'solar_project', 'choose_option', 'modify_list'].includes(intent)) {
+  reply = t('askBillAgain');
 } else if (acceptQuote) {
   s.state = 'accepting';
   accept = { phone: m.phone, jid: m.jid };
@@ -867,7 +1022,7 @@ if (m.event === 'roof_result') {
   if (cart) { s.cart = cart; reply = proposal('propUpdated', notes); } else reply = t('planFail');
 } else if (s.state === 'proposal' && yes) {
   s.quoteKind = 'cart'; s.cartPicked = false;
-  reply = detailsStep();
+  reply = startQuote();
 } else if (s.state === 'proposal' && intent === 'confirm_no') {
   reply = t('propNo');
 } else if (picks.length >= 2 && !['collect_details', 'project_intake'].includes(s.state)
@@ -880,7 +1035,7 @@ if (m.event === 'roof_result') {
   reply = editPicked(ai.changes) ? cartSummary() : t('noChange');
 } else if (s.state === 'pick_product' && uniq.length === 1 && s.options.some(o => o.id === uniq[0].id)) {
   // Customer picked one of the listed options.
-  if (yes) { setProduct(uniq[0]); reply = detailsStep(); }
+  if (yes) { setProduct(uniq[0]); reply = startQuote(); }
   else reply = priceReply(uniq[0]);
 } else if (nothingNew) {
   // "Do you have other ...?" but the catalogue has nothing beyond what was already shown.
@@ -891,7 +1046,7 @@ if (m.event === 'roof_result') {
     : list.map((o, i) => `${i + 1}) ${o.name} – ${money(o.price)}`).join(String.fromCharCode(10)), list.length === 1);
 } else if (uniq.length && (intent === 'price_inquiry' || intent === 'choose_option' || ai.wants_quote === true)) {
   if (uniq.length === 1) {
-    if (ai.wants_quote === true) { setProduct(uniq[0]); reply = detailsStep(); }
+    if (ai.wants_quote === true) { setProduct(uniq[0]); reply = startQuote(); }
     else reply = priceReply(uniq[0]);
   } else {
     s.options = uniq.map(p => ({ id: p.id, name: p.name, price: p.price }));
@@ -905,7 +1060,7 @@ if (m.event === 'roof_result') {
 } else if (s.state === 'pick_product' && yes) {
   reply = t('pickOne');
 } else if (s.state === 'offer_quote' && yes) {
-  reply = detailsStep();
+  reply = startQuote();
 } else if (s.state === 'offer_quote' && intent === 'confirm_no') {
   s.state = 'idle';
   reply = t('noProblem');
@@ -944,7 +1099,7 @@ return [{ json: {
   doc,
   // SQ-05 writes this into the customer's CRM Lead (chat log + details).
   lead_log: (!error && reply) ? { phone: m.phone, push_name: m.push_name || '', lang, in_text: m.text || '',
-    out_text: doc ? `[${doc.file_name}] ${reply}` : reply, details: s.details, event: m.event || '' } : null,
+    out_text: doc ? `[${doc.file_name}] ${reply}` : reply, details: s.details, event: m.event || '', bill: billLog } : null,
   error,
   debug: { event: m.event || '', intent: ai.intent || (m.event ? 'event' : 'ai_failed'), state: s.state, products: uniq.map(p => p.name), cart: s.cart.length, lang },
 } }];

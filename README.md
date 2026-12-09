@@ -9,7 +9,7 @@ This repository holds the JustSimple AI case study about it, the products built 
 | Folder | What it is |
 |---|---|
 | [`case-study/`](case-study/) | The case study page (`index.html`), styled after the JustSimple AI case studies. Plain HTML, CSS and JavaScript: open it in a browser, no tools needed. `previous/` keeps the first version. |
-| [`n8n/`](n8n/) | The seven n8n workflows (SQ-01 to SQ-07) as importable JSON, the Code-node sources (`*.js`) and `build.py`, which regenerates the JSON from the sources. |
+| [`n8n/`](n8n/) | The n8n workflows (SQ-01 to SQ-07, plus SQ-00 Setup) as importable JSON, the Code-node sources (`*.js`) and `build.py`, which regenerates the JSON from the sources. |
 | [`docs/`](docs/) | Plain-language guide to every workflow (`README.md`, `SQ-0x-*.md`), setup and deployment notes (`SETUP-AND-DEPLOY.md`), the flow diagram, the solar sizing research and two sample quotation PDFs. |
 | [`console/`](console/) | **Solar Desk**, the staff console: sizing cases, live chats, quotations, catalogue, and sending engineer proposals to WhatsApp. Plain PHP 8 on Apache, no Composer packages, Docker files included. |
 | [`website/`](website/) | The installer's customer website (sample brand "Bumbung Cerah Solar"): calculator, systems, quotation steps, FAQ, PDPA privacy notice. Plain HTML, CSS and JavaScript, no tools needed. |
@@ -51,8 +51,8 @@ Rebuild and import the workflows: see [`docs/SETUP-AND-DEPLOY.md`](docs/SETUP-AN
 ## Not in this repository
 
 - **The bot program** (`windows-bot.mjs`, `ocr-quote.mjs`, `quote-pdf.mjs`) belongs to the chatbot repository `alvinlee7730/chatbot-bot` (branch `feat/c1-ocr-quote`). The changes made for this project are described in `docs/SETUP-AND-DEPLOY.md` under "Files".
-- **Secrets.** Every credential is read from environment variables (`SUITECRM_*`, `N8N_FORWARD_SECRET`, `DEEPSEEK_*`, `GOOGLE_SOLAR_API_KEY`). The console's `.env.example` lists what it needs.
-- **Live details.** In this public copy the n8n host is shown as `n8n.example.com` and the staff alert number is empty. Set your own in `n8n/pay-lib.js`, `n8n/sq01-check.js`, `n8n/sq04-case.js` (`CONFIG`) and rebuild.
+- **Secrets.** Since v2 (2026-12-08) the workflows keep their keys in 4 n8n Credentials (SQ WhatsApp Bot, SQ SuiteCRM, SQ DeepSeek, SQ Google Maps), which are never in the workflow files; see [`docs/README.md`](docs/README.md#v2-keys-settings-and-sub-workflows). The console still reads environment variables; its `.env.example` lists what it needs.
+- **Live details.** In this public copy the n8n host is shown as `n8n.example.com` and the staff alert number is empty. Set your own in the n8n data table **SQ Settings** (made by the SQ-00 Setup workflow): `public_url`, `bot_url`, `crm_url`, `staff_wa` and the rest.
 
 ## Demo status
 

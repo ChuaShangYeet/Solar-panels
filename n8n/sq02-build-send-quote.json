@@ -4,40 +4,80 @@
   "nodes": [
     {
       "parameters": {
-        "httpMethod": "POST",
-        "path": "sales-quote-build",
-        "responseMode": "onReceived",
-        "options": {}
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "data",
+              "type": "object"
+            }
+          ]
+        }
       },
       "id": "5a1e0002-0000-4000-8000-000000000001",
-      "name": "Quote Request",
-      "type": "n8n-nodes-base.webhook",
-      "typeVersion": 2,
+      "name": "Called by SQ-01",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
       "position": [
         0,
         0
       ],
-      "notes": "Called by SQ-01 when all details are collected",
-      "notesInFlow": true,
-      "webhookId": "5a1e0002-aaaa-4000-8000-0000000000a2"
+      "notes": "SQ-01 has all the details",
+      "notesInFlow": true
     },
     {
       "parameters": {
-        "jsCode": "// SQ-02 · Check & Prepare\n// Accepts either one product (Scenario 1: product + qty) or a product list (Scenario 2: items[]).\nconst req = $input.first().json;\nconst headers = req.headers || {};\nconst secret = $env.N8N_FORWARD_SECRET || '';\nif (!secret || headers['x-webhook-secret'] !== secret) return [];\n\nconst b = req.body || {};\nconst c = b.customer || {};\nif (!c.name || !c.phone) return [];\nif (!/^http:\\/\\/[a-z0-9-]+:3200$/.test(String(b.bot_url || ''))) return [];\n\nlet items = [];\nif (Array.isArray(b.items) && b.items.length) {\n  items = b.items\n    .filter(it => it && it.product_id && Number(it.qty) > 0)\n    .slice(0, 50)\n    .map(it => ({ name: String(it.name || '').trim() || 'Item', product_id: String(it.product_id), qty: Number(it.qty) }));\n} else if (b.product && b.product.id) {\n  items = [{ name: String(b.product.name || ''), product_id: String(b.product.id), qty: Number(b.qty) > 0 ? Math.floor(Number(b.qty)) : 1 }];\n}\nif (!items.length) return [];\n\nconst name = String(c.name).trim();\nconst parts = name.split(/\\s+/);\nreturn [{ json: {\n  bot_url: b.bot_url,\n  to: String(b.phone || '').replace(/\\D/g, ''),\n  jid: String(b.jid || ''),\n  lang: ['en', 'ms', 'zh'].includes(b.lang) ? b.lang : 'en',\n  items,\n  customer: {\n    name,\n    first_name: parts.length > 1 ? parts[0] : '',\n    last_name: parts.length > 1 ? parts.slice(1).join(' ') : parts[0],\n    phone: String(c.phone || ''),\n    email: String(c.email || ''),\n    address: String(c.address || ''),\n    company: c.company && c.company !== '-' ? String(c.company).trim().slice(0, 100) : '',   // '' = home customer\n  },\n} }];\n"
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "SQ Settings"
+        },
+        "returnAll": true
+      },
+      "id": "5a1e0002-0000-4000-8000-000000000010",
+      "name": "Settings",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        220,
+        0
+      ],
+      "notes": "Data table SQ Settings (n8n → Data tables)",
+      "notesInFlow": true,
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Turns the SQ Settings rows (key, value) into one object: $('Config').first().json.<key>\nconst cfg = {};\nfor (const r of $('Settings').all()) { const k = String(r.json.key || '').trim(); if (k) cfg[k] = String(r.json.value ?? '').trim(); }\nconst url = v => String(v || '').trim().replace(/\\/+$/, '');\ncfg.bot_url = url(cfg.bot_url); cfg.crm_url = url(cfg.crm_url); cfg.public_url = url(cfg.public_url) + '/';\nreturn [{ json: cfg }];"
+      },
+      "id": "5a1e0002-0000-4000-8000-000000000011",
+      "name": "Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// SQ-02 · Check & Prepare\n// Accepts either one product (Scenario 1: product + qty) or a product list (Scenario 2: items[]).\n// Called by SQ-01 (Execute Workflow), so no secret check is needed here.\nconst b = $('Called by SQ-01').first().json.data || {};\nconst c = b.customer || {};\nconst botUrl = $('Config').first().json.bot_url;   // bot_url in SQ Settings\nif (!c.name || !c.phone) return [];\nif (!/^https?:\\/\\/[\\w.-]+(:\\d+)?(\\/[\\w.\\/-]*)?$/.test(botUrl)) return [];\n\nlet items = [];\nif (Array.isArray(b.items) && b.items.length) {\n  items = b.items\n    .filter(it => it && it.product_id && Number(it.qty) > 0)\n    .slice(0, 50)\n    .map(it => ({ name: String(it.name || '').trim() || 'Item', product_id: String(it.product_id), qty: Number(it.qty) }));\n} else if (b.product && b.product.id) {\n  items = [{ name: String(b.product.name || ''), product_id: String(b.product.id), qty: Number(b.qty) > 0 ? Math.floor(Number(b.qty)) : 1 }];\n}\nif (!items.length) return [];\n\nconst name = String(c.name).trim();\nconst parts = name.split(/\\s+/);\nreturn [{ json: {\n  bot_url: botUrl,\n  to: String(b.phone || '').replace(/\\D/g, ''),\n  jid: String(b.jid || ''),\n  lang: ['en', 'ms', 'zh'].includes(b.lang) ? b.lang : 'en',\n  items,\n  customer: {\n    name,\n    first_name: parts.length > 1 ? parts[0] : '',\n    last_name: parts.length > 1 ? parts.slice(1).join(' ') : parts[0],\n    phone: String(c.phone || ''),\n    email: String(c.email || ''),\n    address: String(c.address || ''),\n    company: c.company && c.company !== '-' ? String(c.company).trim().slice(0, 100) : '',   // '' = home customer\n  },\n} }];\n"
       },
       "id": "5a1e0002-0000-4000-8000-000000000002",
       "name": "Check & Prepare",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        220,
+        660,
         0
       ]
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.SUITECRM_URL }}/Api/access_token",
+        "url": "={{ $('Config').first().json.crm_url }}/Api/access_token",
         "options": {
           "response": {
             "response": {
@@ -46,48 +86,34 @@
           },
           "timeout": 30000
         },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpCustomAuth",
         "sendBody": true,
-        "contentType": "form-urlencoded",
-        "bodyParameters": {
-          "parameters": [
-            {
-              "name": "grant_type",
-              "value": "password"
-            },
-            {
-              "name": "client_id",
-              "value": "={{ $env.SUITECRM_OAUTH_CLIENT_ID }}"
-            },
-            {
-              "name": "client_secret",
-              "value": "={{ $env.SUITECRM_OAUTH_CLIENT_SECRET }}"
-            },
-            {
-              "name": "username",
-              "value": "={{ $env.SUITECRM_USER }}"
-            },
-            {
-              "name": "password",
-              "value": "={{ $env.SUITECRM_PASS }}"
-            }
-          ]
-        }
+        "specifyBody": "json",
+        "jsonBody": "{}"
       },
       "id": "5a1e0002-0000-4000-8000-000000000003",
       "name": "CRM Token",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        440,
+        880,
         0
       ],
-      "notes": "Logs in to SuiteCRM",
-      "notesInFlow": true
+      "notes": "Logs in to SuiteCRM (credential SQ SuiteCRM)",
+      "notesInFlow": true,
+      "credentials": {
+        "httpCustomAuth": {
+          "id": "SQCREDSUITECRM01",
+          "name": "SQ SuiteCRM"
+        }
+      },
+      "executeOnce": true
     },
     {
       "parameters": {
         "method": "GET",
-        "url": "={{ $env.SUITECRM_URL }}/Api/V8/module/Contacts",
+        "url": "={{ $('Config').first().json.crm_url }}/Api/V8/module/Contacts",
         "options": {
           "response": {
             "response": {
@@ -132,7 +158,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        660,
+        1100,
         0
       ],
       "notes": "Existing customer? (by mobile number)",
@@ -169,14 +195,14 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        880,
+        1320,
         0
       ]
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.SUITECRM_URL }}/Api/V8/module",
+        "url": "={{ $('Config').first().json.crm_url }}/Api/V8/module",
         "options": {
           "response": {
             "response": {
@@ -211,7 +237,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1100,
+        1540,
         200
       ],
       "notes": "New customer → CRM Contact",
@@ -227,7 +253,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1320,
+        1760,
         0
       ]
     },
@@ -243,15 +269,8 @@
           },
           "timeout": 120000
         },
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "x-webhook-secret",
-              "value": "={{ $env.N8N_FORWARD_SECRET }}"
-            }
-          ]
-        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify($json.body) }}"
@@ -261,12 +280,18 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1540,
+        1980,
         0
       ],
       "notes": "Bot: CRM Quote + line items + PDF",
       "notesInFlow": true,
-      "onError": "continueRegularOutput"
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "SQCREDWABOT00001",
+          "name": "SQ WhatsApp Bot"
+        }
+      }
     },
     {
       "parameters": {
@@ -277,14 +302,14 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1760,
+        2200,
         0
       ]
     },
     {
       "parameters": {
         "method": "PATCH",
-        "url": "={{ $env.SUITECRM_URL }}/Api/V8/module",
+        "url": "={{ $('Config').first().json.crm_url }}/Api/V8/module",
         "options": {
           "response": {
             "response": {
@@ -312,30 +337,30 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ data: { type: 'AOS_Quotes', id: $('Build Quote').first().json.crm_ref, attributes: { assigned_user_id: '585e65e5-74b6-446c-ad5d-5b2cc7dac5c5' } } }) }}"
+        "jsonBody": "={{ JSON.stringify({ data: { type: 'AOS_Quotes', id: $('Build Quote').first().json.crm_ref, attributes: { assigned_user_id: $('Config').first().json.assignee_id || '' } } }) }}"
       },
       "id": "5a1e0002-0000-4000-8000-00000000000e",
       "name": "Assign Quote",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1870,
+        2310,
         -160
       ],
-      "notes": "Quote owner → Yeet (ASSIGNEE_ID in build.py)",
+      "notes": "Quote owner → assignee_id in SQ Settings",
       "notesInFlow": true,
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "jsCode": "// ── SuiteCRM helper (build.py puts this at the top of the SQ-02/05/06 CRM Code nodes) ──\n// crm.list / crm.get / crm.create / crm.update / crm.link — one login per execution.\nconst helpers = this.helpers;\nconst CRM_API = $env.SUITECRM_URL + '/Api';\nconst ASSIGNEE = '585e65e5-74b6-446c-ad5d-5b2cc7dac5c5';                 // SuiteCRM user who owns new records (build.py ASSIGNEE_ID)\nconst MYR = 'dbca160a-ec8a-4b11-93d4-9da8ff8910b4'; // Ringgit Malaysia currency id in SuiteCRM\nconst enc = encodeURIComponent;\nconst dayKL = (plus = 0) => new Date(Date.now() + 8 * 3600e3 + plus * 86400e3).toISOString().slice(0, 10);\nconst crm = (() => {\n  let token = '';\n  const parse = r => (typeof r === 'string' ? (r ? JSON.parse(r) : {}) : r || {});\n  async function call(method, path, body) {\n    if (!token) {\n      const form = ['grant_type=password',\n        'client_id=' + enc($env.SUITECRM_OAUTH_CLIENT_ID), 'client_secret=' + enc($env.SUITECRM_OAUTH_CLIENT_SECRET),\n        'username=' + enc($env.SUITECRM_USER), 'password=' + enc($env.SUITECRM_PASS)].join('&');\n      const t = parse(await helpers.httpRequest({ method: 'POST', url: CRM_API + '/access_token',\n        headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form }));\n      token = t.access_token;\n      if (!token) throw new Error('SuiteCRM login failed');\n    }\n    const opt = { method, url: CRM_API + path, headers: { Authorization: 'Bearer ' + token,\n      Accept: 'application/vnd.api+json', 'Content-Type': 'application/vnd.api+json' } };\n    if (body !== undefined) opt.body = JSON.stringify(body);\n    return parse(await helpers.httpRequest(opt));\n  }\n  return {\n    call,\n    list: async (module, query) => (await call('GET', `/V8/module/${module}?${query}`)).data || [],\n    get: async (module, id) => (await call('GET', `/V8/module/${module}/${id}`)).data,\n    create: async (type, attributes) => (await call('POST', '/V8/module', { data: { type, attributes } })).data,\n    update: async (type, id, attributes) => (await call('PATCH', '/V8/module', { data: { type, id, attributes } })).data,\n    link: (module, id, linkName, type, relId) =>\n      call('POST', `/V8/module/${module}/${id}/relationships/${linkName}`, { data: { type, id: relId } }),\n  };\n})();\nconst splitName = full => {\n  const p = String(full || '').trim().split(/\\s+/).filter(Boolean);\n  return p.length > 1 ? { first_name: p[0], last_name: p.slice(1).join(' ') } : { first_name: '', last_name: p[0] || '' };\n};\n// ── end of helper ──\n\n// SQ-02 · Sales Records — after the quotation is built:\n//   Account (the company, or the person for a home) ← Contact\n//   Opportunity (quote total, 65% \"Proposal/Price Quote\") ← Quote\n//   Lead (this WhatsApp number) → Converted, pointing at the Account, Contact and Opportunity\n// Any failure here is logged in the output and never stops the PDF from being sent.\nconst OPP_STAGE = 'Proposal/Price Quote';\nconst OPP_PROBABILITY = 65;    // % shown in the CRM forecast while the customer reviews the quotation\nconst OPP_CLOSE_DAYS = 30;     // expected close date = today + this\n\nconst prep = $('Check & Prepare').first().json;\nconst built = $('Build Quote').first().json || {};\nconst contactId = $('Quote Payload').first().json.contact_id;\nconst out = { ok: false, steps: [] };\nif (!built.crm_ref) return [{ json: { ...out, reason: 'no quote created' } }];\nconst c = prep.customer;\nconst step = (s) => out.steps.push(s);\ntry {\n  const q = (await crm.get('AOS_Quotes', built.crm_ref)).attributes;\n\n  // 1) Account: the company; a homeowner gets an account in their own name (matched with their phone).\n  const isCompany = !!c.company;\n  const accName = (isCompany ? c.company : c.name).slice(0, 150);\n  const accQuery = `filter[name][eq]=${enc(accName)}` + (isCompany ? '' : `&filter[phone_office][eq]=${enc(c.phone)}`) +\n    '&fields[Accounts]=name&page[size]=1';\n  let acc = (await crm.list('Accounts', accQuery))[0];\n  if (!acc) {\n    acc = await crm.create('Accounts', {\n      name: accName, account_type: 'Customer', phone_office: c.phone, email1: c.email,\n      billing_address_street: c.address, assigned_user_id: ASSIGNEE,\n      description: (isCompany ? 'Company' : 'Home customer') + ' from the WhatsApp quotation bot (n8n SQ-02)',\n    });\n    step('account created: ' + accName);\n  } else step('account found: ' + accName);\n  if (contactId) { await crm.link('Accounts', acc.id, 'contacts', 'Contacts', contactId).catch(e => step('contact link failed: ' + e.message)); }\n\n  // 2) Opportunity for this quotation.\n  const amount = +q.total_amount || +built.total || 0;\n  const opp = await crm.create('Opportunities', {\n    name: q.name, amount, currency_id: q.currency_id || MYR,\n    weighted_amount_rm_c: +(amount * OPP_PROBABILITY / 100).toFixed(2),   // custom field: Amount × Probability\n    sales_stage: OPP_STAGE, probability: OPP_PROBABILITY, date_closed: dayKL(OPP_CLOSE_DAYS),\n    lead_source: 'Other', opportunity_type: isCompany ? 'New Business' : '',\n    next_step: 'Customer is reviewing the quotation', assigned_user_id: ASSIGNEE,\n    description: `WhatsApp quotation #${q.number} sent to ${c.name} (+${prep.to}).`,\n  });\n  step(`opportunity created: ${q.name} ${OPP_PROBABILITY}%`);\n  await crm.link('Opportunities', opp.id, 'accounts', 'Accounts', acc.id).catch(e => step('opp-account link failed: ' + e.message));\n  if (contactId) await crm.link('Opportunities', opp.id, 'contacts', 'Contacts', contactId).catch(e => step('opp-contact link failed: ' + e.message));\n\n  // 3) Quote → account + opportunity.\n  await crm.update('AOS_Quotes', built.crm_ref, { billing_account_id: acc.id, opportunity_id: opp.id });\n  step('quote linked');\n\n  // 4) Lead → Converted.\n  const lead = (await crm.list('Leads', `filter[phone_mobile][eq]=${prep.to}&sort=-date_entered&page[size]=1&fields[Leads]=status`))[0];\n  if (lead) {\n    await crm.update('Leads', lead.id, {\n      status: 'Converted', converted: 1, account_name: isCompany ? c.company : '',\n      account_id: acc.id, contact_id: contactId || '', opportunity_id: opp.id, opportunity_amount: String(+q.total_amount || 0),\n    });\n    step('lead converted');\n  } else step('no lead for +' + prep.to);\n  Object.assign(out, { ok: true, account_id: acc.id, opportunity_id: opp.id, lead_id: lead?.id || '' });\n} catch (e) {\n  out.error = String(e.message || e).slice(0, 300);\n}\nreturn [{ json: out }];\n"
+        "jsCode": "const CFG = $('Config').first().json;   // SQ Settings (see the Config node)\n// ── SuiteCRM helper (build.py puts this at the top of the SQ-02/05/06 CRM Code nodes) ──\n// crm.list / crm.get / crm.create / crm.update / crm.link. The login happens in the \"CRM Token\" node before this one\n// (credential \"SQ SuiteCRM\"), so no password is ever in the code. Address and ids: the SQ Settings data table.\nconst helpers = this.helpers;\nconst CRM_API = CFG.crm_url + '/Api';\nconst ASSIGNEE = CFG.assignee_id || '';   // SuiteCRM user who owns new records ('' = unassigned)\nconst MYR = CFG.currency_id || '-99';     // id of the quotation currency (RM) in SuiteCRM; -99 = the CRM's default currency\nconst enc = encodeURIComponent;\nconst dayKL = (plus = 0) => new Date(Date.now() + 8 * 3600e3 + plus * 86400e3).toISOString().slice(0, 10);\nconst crm = (() => {\n  const token = ($('CRM Token').first().json || {}).access_token;\n  const parse = r => (typeof r === 'string' ? (r ? JSON.parse(r) : {}) : r || {});\n  async function call(method, path, body) {\n    if (!token) throw new Error('SuiteCRM login failed: check the \"SQ SuiteCRM\" credential and crm_url in SQ Settings');\n    const opt = { method, url: CRM_API + path, headers: { Authorization: 'Bearer ' + token,\n      Accept: 'application/vnd.api+json', 'Content-Type': 'application/vnd.api+json' } };\n    if (body !== undefined) opt.body = JSON.stringify(body);\n    return parse(await helpers.httpRequest(opt));\n  }\n  return {\n    call,\n    list: async (module, query) => (await call('GET', `/V8/module/${module}?${query}`)).data || [],\n    get: async (module, id) => (await call('GET', `/V8/module/${module}/${id}`)).data,\n    create: async (type, attributes) => (await call('POST', '/V8/module', { data: { type, attributes } })).data,\n    update: async (type, id, attributes) => (await call('PATCH', '/V8/module', { data: { type, id, attributes } })).data,\n    link: (module, id, linkName, type, relId) =>\n      call('POST', `/V8/module/${module}/${id}/relationships/${linkName}`, { data: { type, id: relId } }),\n  };\n})();\nconst splitName = full => {\n  const p = String(full || '').trim().split(/\\s+/).filter(Boolean);\n  return p.length > 1 ? { first_name: p[0], last_name: p.slice(1).join(' ') } : { first_name: '', last_name: p[0] || '' };\n};\n// ── end of helper ──\n\n// SQ-02 · Sales Records — after the quotation is built:\n//   Account (the company, or the person for a home) ← Contact\n//   Opportunity (quote total, 65% \"Proposal/Price Quote\") ← Quote\n//   Lead (this WhatsApp number) → Converted, pointing at the Account, Contact and Opportunity\n// Any failure here is logged in the output and never stops the PDF from being sent.\nconst OPP_STAGE = 'Proposal/Price Quote';\nconst OPP_PROBABILITY = 65;    // % shown in the CRM forecast while the customer reviews the quotation\nconst OPP_CLOSE_DAYS = 30;     // expected close date = today + this\n\nconst prep = $('Check & Prepare').first().json;\nconst built = $('Build Quote').first().json || {};\nconst contactId = $('Quote Payload').first().json.contact_id;\nconst out = { ok: false, steps: [] };\nif (!built.crm_ref) return [{ json: { ...out, reason: 'no quote created' } }];\nconst c = prep.customer;\nconst step = (s) => out.steps.push(s);\ntry {\n  const q = (await crm.get('AOS_Quotes', built.crm_ref)).attributes;\n\n  // 1) Account: the company; a homeowner gets an account in their own name (matched with their phone).\n  const isCompany = !!c.company;\n  const accName = (isCompany ? c.company : c.name).slice(0, 150);\n  const accQuery = `filter[name][eq]=${enc(accName)}` + (isCompany ? '' : `&filter[phone_office][eq]=${enc(c.phone)}`) +\n    '&fields[Accounts]=name&page[size]=1';\n  let acc = (await crm.list('Accounts', accQuery))[0];\n  if (!acc) {\n    acc = await crm.create('Accounts', {\n      name: accName, account_type: 'Customer', phone_office: c.phone, email1: c.email,\n      billing_address_street: c.address, assigned_user_id: ASSIGNEE,\n      description: (isCompany ? 'Company' : 'Home customer') + ' from the WhatsApp quotation bot (n8n SQ-02)',\n    });\n    step('account created: ' + accName);\n  } else step('account found: ' + accName);\n  if (contactId) { await crm.link('Accounts', acc.id, 'contacts', 'Contacts', contactId).catch(e => step('contact link failed: ' + e.message)); }\n\n  // 2) Opportunity for this quotation.\n  const amount = +q.total_amount || +built.total || 0;\n  const opp = await crm.create('Opportunities', {\n    name: q.name, amount, currency_id: q.currency_id || MYR,\n    weighted_amount_rm_c: +(amount * OPP_PROBABILITY / 100).toFixed(2),   // custom field: Amount × Probability\n    sales_stage: OPP_STAGE, probability: OPP_PROBABILITY, date_closed: dayKL(OPP_CLOSE_DAYS),\n    lead_source: 'Other', opportunity_type: isCompany ? 'New Business' : '',\n    next_step: 'Customer is reviewing the quotation', assigned_user_id: ASSIGNEE,\n    description: `WhatsApp quotation #${q.number} sent to ${c.name} (+${prep.to}).`,\n  });\n  step(`opportunity created: ${q.name} ${OPP_PROBABILITY}%`);\n  await crm.link('Opportunities', opp.id, 'accounts', 'Accounts', acc.id).catch(e => step('opp-account link failed: ' + e.message));\n  if (contactId) await crm.link('Opportunities', opp.id, 'contacts', 'Contacts', contactId).catch(e => step('opp-contact link failed: ' + e.message));\n\n  // 3) Quote → account + opportunity.\n  await crm.update('AOS_Quotes', built.crm_ref, { billing_account_id: acc.id, opportunity_id: opp.id });\n  step('quote linked');\n\n  // 4) Lead → Converted.\n  const lead = (await crm.list('Leads', `filter[phone_mobile][eq]=${prep.to}&sort=-date_entered&page[size]=1&fields[Leads]=status`))[0];\n  if (lead) {\n    await crm.update('Leads', lead.id, {\n      status: 'Converted', converted: 1, account_name: isCompany ? c.company : '',\n      account_id: acc.id, contact_id: contactId || '', opportunity_id: opp.id, opportunity_amount: String(+q.total_amount || 0),\n    });\n    step('lead converted');\n  } else step('no lead for +' + prep.to);\n  Object.assign(out, { ok: true, account_id: acc.id, opportunity_id: opp.id, lead_id: lead?.id || '' });\n} catch (e) {\n  out.error = String(e.message || e).slice(0, 300);\n}\nreturn [{ json: out }];\n"
       },
       "id": "5a1e0002-0000-4000-8000-00000000000f",
       "name": "Sales Records",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1925,
+        2365,
         120
       ],
       "notes": "Account, Opportunity (65%), Lead → Converted",
@@ -372,14 +397,14 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        1980,
+        2420,
         0
       ]
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.SUITECRM_URL }}/Api/V8/module",
+        "url": "={{ $('Config').first().json.crm_url }}/Api/V8/module",
         "options": {
           "response": {
             "response": {
@@ -414,7 +439,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2200,
+        2640,
         0
       ],
       "notes": "Saves the PDF on the CRM Quote",
@@ -433,15 +458,8 @@
           },
           "timeout": 30000
         },
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "x-webhook-secret",
-              "value": "={{ $env.N8N_FORWARD_SECRET }}"
-            }
-          ]
-        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ to: $('Check & Prepare').first().json.to, jid: $('Check & Prepare').first().json.jid, document_base64: $('Build Quote').first().json.pdf_base64, file_name: $('Captions').first().json.file_name, text: $('Captions').first().json.ok_text }) }}"
@@ -451,12 +469,18 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2420,
+        2860,
         0
       ],
       "notes": "PDF to the customer on WhatsApp",
       "notesInFlow": true,
-      "onError": "continueRegularOutput"
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "SQCREDWABOT00001",
+          "name": "SQ WhatsApp Bot"
+        }
+      }
     },
     {
       "parameters": {
@@ -470,15 +494,8 @@
           },
           "timeout": 30000
         },
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "x-webhook-secret",
-              "value": "={{ $env.N8N_FORWARD_SECRET }}"
-            }
-          ]
-        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ to: $('Check & Prepare').first().json.to, jid: $('Check & Prepare').first().json.jid, text: $('Captions').first().json.fail_text }) }}"
@@ -488,14 +505,42 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2200,
+        2640,
         200
       ],
-      "onError": "continueRegularOutput"
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "SQCREDWABOT00001",
+          "name": "SQ WhatsApp Bot"
+        }
+      }
     }
   ],
   "connections": {
-    "Quote Request": {
+    "Called by SQ-01": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
       "main": [
         [
           {

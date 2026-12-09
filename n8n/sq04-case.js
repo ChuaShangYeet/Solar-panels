@@ -1,8 +1,8 @@
 // SQ-04 · Prepare Staff Case — text for the SuiteCRM Case and the staff WhatsApp alert.
-// CONFIG.STAFF_WA: staff WhatsApp number(s) to alert, comma separated digits (empty = CRM case only).
+// SQ Settings: staff_wa = staff WhatsApp number(s) to alert, comma separated digits (empty = CRM case only).
 const CONFIG = {
-  STAFF_WA: '',   // staff WhatsApp number in digits, e.g. '60123456789'. Empty = no alert. (Redacted in this public copy.)
-  FORM_URL: 'https://n8n.example.com/form/solar-proposal',
+  STAFF_WA: String($('Config').first().json.staff_wa || ''),
+  FORM_URL: $('Config').first().json.public_url + 'form/solar-proposal',
 };
 const b = $('Check & Prepare').first().json;
 const r = $input.first().json;

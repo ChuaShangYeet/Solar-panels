@@ -31,7 +31,7 @@ The form page also lists the demo part numbers, so staff don't have to look them
 | 1 | **Staff Proposal Form** | Form Trigger | Shows the web form. When staff press **Send to customer**, the workflow starts with the three answers. The page keeps waiting for the last node's message. |
 | 2 | **Parse Proposal** | Code | Reads each line and checks it looks like `PART x QTY`. It collects every bad line and checks the case number format. It produces either "OK + clean list" or "not OK + list of problems". |
 | 3 | **Lines OK?** | IF | **True:** send it. **False:** skip straight to the Result, with the problems. |
-| 4 | **Send to SQ-01** | HTTP Request | Sends a `staff_proposal` event to SQ-01. SQ-01 finds the customer through the case number in its memory, prices each part number from the CRM, and sends the list on WhatsApp. |
+| 4 | **Send to SQ-01** | Execute Workflow | Sends a `staff_proposal` event to SQ-01. SQ-01 finds the customer through the case number in its memory, prices each part number from the CRM, and sends the list on WhatsApp. |
 | 5 | **Result** | Code | Turns the outcome into one sentence for the engineer. |
 | 6 | **Show Result** | Form (completion) | Shows that sentence on the page in place of a generic "Form submitted". |
 

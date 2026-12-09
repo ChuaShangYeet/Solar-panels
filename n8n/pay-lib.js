@@ -7,7 +7,8 @@ const PLANS = ['full', 3, 6, 9, 12];                      // credit card only
 const RATES = { full: 0, 3: 0, 6: 0, 9: 1, 12: 2 };
 const rateOf = plan => RATES[plan] || 0;
 const planTotal = (total, plan) => Math.round(total * (100 + rateOf(plan))) / 100;   // what the customer pays in all
-const PAY_URL = String($env.WEBHOOK_URL || 'https://n8n.example.com/').replace(/\/?$/, '/') + 'webhook/solar-pay';
+const PAY_URL = CFG.public_url + 'webhook/solar-pay';   // public_url in SQ Settings
+const EVENTS = [];   // WhatsApp messages for SQ-01 (receipts, reminders), sent by the nodes after this one
 const payLink = (invId, plan) => `${PAY_URL}?inv=${invId}${plan ? '&plan=' + plan : ''}`;
 const months = plan => (plan === 'full' ? 1 : Number(plan));
 const normPlan = p => { const v = String(p ?? '').toLowerCase(); return v === 'full' ? 'full' : PLANS.includes(Number(v)) ? Number(v) : null; };
@@ -69,5 +70,5 @@ button{width:100%;margin-top:18px;border:0;border-radius:10px;padding:14px;font:
 button:disabled{opacity:.6}table{width:100%;border-collapse:collapse;font-size:14px}td{padding:8px 0;border-bottom:1px solid var(--line)}
 td:last-child{text-align:right}.tag{font-size:12px;font-weight:600;border-radius:99px;padding:1px 8px}.paid{background:var(--okbg);color:var(--ok)}
 .due{background:var(--acc);color:#141413}.ok{color:var(--ok);font-weight:700;font-size:20px}a{color:inherit}
-</style></head><body><main><div class="brand">Just Simple <span>Solar</span></div>${body}</main></body></html>`;
+</style></head><body><main><div class="brand">${esc(CFG.company_name || 'Payment')}</div>${body}</main></body></html>`;
 // ── end of payment helper ──

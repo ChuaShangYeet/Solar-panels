@@ -1,16 +1,17 @@
 // SQ-06 · Accepted Quotes. Two ways in:
-//   a) webhook from SQ-01: the customer replied ACCEPT on WhatsApp → that customer's open quote is accepted now
+//   a) called by SQ-01: the customer replied ACCEPT on WhatsApp → that customer's open quote is accepted now
 //   b) every 5 minutes: quotes staff set to "Closed Accepted" in the CRM, plus the Opportunity % / Weighted Amount sync
 // For each accepted quote: Invoice (copy of the quote and its lines) + invoice PDF saved on the Invoice
 //   + Opportunity Closed Won 100% + WhatsApp: invoice PDF and the payment options (through SQ-01)
 //   + installation Project with tasks assigned to the staff below.
 // ── CONFIG ──
 const START_IN_DAYS = 3;   // first task starts this many days after the quote is accepted
-const STAFF = {            // SuiteCRM users (the 4 demo staff, created 2026-12-01). Project manager = ASSIGNEE (Yeet).
-  surveyor: 'c7e7869e-2f12-42c7-85c7-a0e1d7e8e0d0',     // Aiman Hakim, Site Surveyor
-  permit: 'e5bdd4e2-06a1-4456-a01d-dbf2a234eb70',       // Nurul Izzah, Permit Officer
-  procurement: 'b52e6c5a-a5c1-44e3-9a67-32553b35ae5c',  // Jason Lim, Procurement Executive
-  installer: '83bd7091-fe54-415f-92eb-82c61f295bed',    // Ravi Kumar, Installation Team Lead
+// SuiteCRM user ids of the staff who get the project tasks (staff_* in SQ Settings). Empty → the project manager (assignee_id).
+const STAFF = {
+  surveyor: CFG.staff_surveyor || '',        // site survey
+  permit: CFG.staff_permit || '',            // SEDA / TNB application
+  procurement: CFG.staff_procurement || '',  // equipment order & delivery
+  installer: CFG.staff_installer || '',      // installation, testing, handover
 };
 const TASKS = [            // days = working length; they run one after another
   { name: 'Site survey', days: 1, assignee: STAFF.surveyor },
@@ -31,12 +32,11 @@ const STAGE_MAP = {
 // ──────────────────────────────────────────────────────────────────────────────
 
 const log = [];
-const inp = $input.first().json;
-const fromChat = !!inp.body;   // webhook (customer ACCEPT) vs. schedule
+const fromChat = $('Called by SQ-01').isExecuted;   // customer ACCEPT vs. schedule
+const inp = fromChat ? $('Called by SQ-01').first().json.data || {} : {};
 const digits = v => String(v || '').replace(/\D/g, '');
-const toChat = body => helpers.httpRequest({ method: 'POST', url: 'http://localhost:5678/webhook/sales-chat',
-  headers: { 'x-webhook-secret': $env.N8N_FORWARD_SECRET, 'Content-Type': 'application/json' }, body: JSON.stringify(body), timeout: 60000 })
-  .catch(e => log.push('chat event failed: ' + e.message));
+// WhatsApp messages for the customer go to SQ-01 after this node ("Chat Events" → "Send to Chat (SQ-01)").
+const toChat = async body => { EVENTS.push(body); };
 const addDays = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 86400e3).toISOString().slice(0, 10);
 const SKIP = new Set(['id', 'date_entered', 'date_modified', 'modified_user_id', 'modified_by_name', 'created_by',
   'created_by_name', 'deleted', 'parent_id', 'parent_type', 'parent_name', 'group_id', 'group_name', 'number']);
@@ -216,8 +216,7 @@ async function processQuote(qid, wa, setStage) {
 
 // ── a) Customer replied ACCEPT on WhatsApp ──
 if (fromChat) {
-  if (!$env.N8N_FORWARD_SECRET || (inp.headers || {})['x-webhook-secret'] !== $env.N8N_FORWARD_SECRET) return [];
-  const wa = digits(inp.body.phone);
+  const wa = digits(inp.phone);
   if (!/^\d{4,15}$/.test(wa)) return [];
   // This customer's quotes: through the Lead SQ-02 converted (latest Opportunity), else the Contact's mobile.
   let cands = [];
@@ -240,7 +239,7 @@ if (fromChat) {
     await toChat({ event: 'accept_none', from: wa });
     log.push({ wa, quote: 'none open' });
   }
-  return [{ json: { accept: wa, log } }];
+  return [{ json: { accept: wa, log, events: EVENTS } }];
 }
 
 // ── b) Schedule ──
@@ -276,4 +275,4 @@ for (const q of quotes.filter(q => q.attributes.stage === 'Closed Accepted' && q
   const wa = q.attributes.name.startsWith('[WA]') ? await waOf(q.attributes) : '';
   log.push(await processQuote(q.id, wa, false));
 }
-return [{ json: { checked: quotes.length, log } }];
+return [{ json: { checked: quotes.length, log, events: EVENTS } }];

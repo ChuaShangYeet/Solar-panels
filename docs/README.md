@@ -1,6 +1,6 @@
 # n8n workflow guide (for new n8n users)
 
-This folder explains the seven n8n workflows behind the WhatsApp quotation bot (number **+60 11-5858 5878**) in plain language.
+This folder explains the n8n workflows (SQ-00 Setup plus the seven SQ-01 to SQ-07) behind the WhatsApp quotation bot (number **+60 11-5858 5878**) in plain language.
 
 | File | Workflow | One-line summary |
 |---|---|---|
@@ -23,9 +23,28 @@ This folder explains the seven n8n workflows behind the WhatsApp quotation bot (
    - **Schedule Trigger:** starts the workflow on a timer (SQ-06 every 5 minutes, SQ-07 every day at 09:00).
    - **Respond to Webhook:** sends a web page back to the browser (SQ-07's payment page).
    - **Form Trigger / Form:** a web page with fields (SQ-03 only).
-   - **HTTP Request:** calls another system (SuiteCRM, DeepSeek, Google, the WhatsApp bot, or another workflow).
+   - **HTTP Request:** calls another system (SuiteCRM, DeepSeek, Google or the WhatsApp bot), signed with one of the 4 credentials.
+   - **Execute Workflow / When Executed by Another Workflow:** one SQ workflow starting another (e.g. SQ-01 → SQ-02). The caller hands over one object, `data`.
+   - **Data table:** reads the **SQ Settings** table (first two nodes of every workflow: *Settings* → *Config*).
    - **Code:** a box of JavaScript for detailed logic.
    - **IF:** a fork. The top output is **true**, the bottom output is **false**.
+
+## v2: keys, settings and sub-workflows
+
+Nothing client-specific is in the server environment any more, so the same workflow files work for every client.
+
+| What | Where in n8n | Used by |
+|---|---|---|
+| Bot secret (`x-webhook-secret`) | Credential **SQ WhatsApp Bot** (Header Auth) | the *WhatsApp In* webhook (rejects calls without it) and every call to the bot |
+| SuiteCRM login | Credential **SQ SuiteCRM** (Custom Auth, JSON body) | every **CRM Token** node; the Code nodes reuse that node's token |
+| DeepSeek key | Credential **SQ DeepSeek** | *AI Understand* (SQ-01) |
+| Google key | Credential **SQ Google Maps** (Query Auth) | *Geocode Address*, *Solar API Roof* (SQ-04) |
+| Addresses, company, staff, model, roof check | Data table **SQ Settings** (key / value / note), created by **SQ-00 Setup** | the *Settings* → *Config* nodes at the start of each workflow; other nodes read `$('Config').first().json.<key>` |
+
+- The 4 credentials have fixed ids (`SQCRED…`), so the workflows find them after import. Their values are encrypted in n8n and never in the workflow files.
+- The workflows start each other with **Execute Workflow**, which runs the **published** version of the other workflow. Only the bot comes in through a webhook (*WhatsApp In*), and SQ-01 accepts events (`roof_result`, `invoice_ready`, …) only from the other workflows.
+- n8n publishes a workflow only once the workflows it calls are published. SQ-01 and SQ-04 / SQ-06 call each other, so SQ-01's calls to those two give the id as an expression (n8n doesn't check those). Publish order: SQ-05, SQ-02, SQ-01, then SQ-03, SQ-04, SQ-06, SQ-07.
+- SQ-06 and SQ-07 Code nodes don't call SQ-01 themselves any more: they list the WhatsApp messages in `events`, and a **Split Out** + **Execute Workflow** pair after them sends each one through SQ-01.
 
 ## How they fit together
 

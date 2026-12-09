@@ -1,7 +1,8 @@
 // ── Tiny PDF writer (build.py puts this at the top of the SQ-06/SQ-07 Code nodes that make PDFs) ──
 // n8n Code nodes can't load PDF libraries, so this writes a one-page A4 PDF by hand:
 // Helvetica text, lines and filled boxes. Text is plain ASCII (other characters become '?').
-const SELLER = { name: 'Just Simple Solar', line: 'Solar systems & installation, Malaysia' };  // same name as the quotation PDF
+// Company on the invoice and receipt PDFs: company_name / company_line in SQ Settings (same name as the bot's QUOTE_COMPANY).
+const SELLER = { name: CFG.company_name || 'Your Company', line: CFG.company_line || '' };
 const pdfDoc = () => {
   const ops = [];
   const W = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,

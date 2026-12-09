@@ -1,6 +1,8 @@
 # SQ-01 Sales Chat
 
-**n8n ID:** `SALESQ01CHAT0001` · **Trigger:** webhook `/webhook/sales-chat` · **Started by:** the WhatsApp bot (every customer message), plus SQ-03, SQ-04, SQ-06 and SQ-07 (internal events)
+**n8n ID:** `SALESQ01CHAT0001` · **Triggers:** webhook `/webhook/sales-chat` (the WhatsApp bot, every customer message) and *Called by Other Workflows* (events from SQ-03, SQ-04, SQ-06 and SQ-07)
+
+> **v2 (2026-12-08):** keys are in n8n **Credentials** and the client settings in the **SQ Settings** data table; the workflows call each other with **Execute Workflow**. See [README.md](README.md#v2-keys-settings-and-sub-workflows). vps1 runs v2 since 2026-12-08.
 
 New to n8n? Read [README.md](README.md) first.
 
@@ -24,9 +26,11 @@ A customer types **"How much for a solar panel?"**
 
 | # | Node | Type | What it does |
 |---|---|---|---|
-| 1 | **WhatsApp In** | Webhook | The front door. The bot forwards every customer message here and waits for the workflow to finish, so one customer's messages are handled in order. |
-| 2 | **Check & Normalize** | Code | The security guard. It checks the secret header so outsiders can't fake messages, tidies the phone number and text, and drops duplicates. **`CONFIG` at the top sets which WhatsApp bot replies** (`BOT_URL`). |
-| 3 | **CRM Token** | HTTP Request | Logs in to SuiteCRM and gets a temporary key, like a visitor badge. |
+| 1 | **WhatsApp In** | Webhook | The front door. The bot forwards every customer message here and waits for the workflow to finish, so one customer's messages are handled in order. n8n itself rejects calls without the bot's secret (credential **SQ WhatsApp Bot**). |
+| 1b | **Called by Other Workflows** | When Executed by Another Workflow | The side door for events from SQ-03, SQ-04, SQ-06 and SQ-07. |
+| 1c | **Settings → Config** | Data table + Code | Reads the SQ Settings table (bot address, CRM address, payment link address, DeepSeek model). |
+| 2 | **Check & Normalize** | Code | Tidies the phone number and text and drops duplicates. Events are only accepted from the side door, so nobody can fake one through the webhook. |
+| 3 | **CRM Token** | HTTP Request | Logs in to SuiteCRM (credential **SQ SuiteCRM**) and gets a temporary key, like a visitor badge. |
 | 4 | **CRM Products** | HTTP Request | Downloads the live product list with prices. A price changed in the CRM is used on the next message. |
 | 5 | **Build AI Prompt** | Code | Opens this customer's **conversation memory** (which step they're at), and writes the AI instructions with the product list and recent messages. |
 
@@ -35,7 +39,7 @@ A customer types **"How much for a solar panel?"**
 | # | Node | Type | What it does |
 |---|---|---|---|
 | 6 | **Customer Message?** | IF | Customer typing → **true** → the AI. Internal event from SQ-03/SQ-04 → **false** → skip the AI, since there's nothing to interpret. |
-| 7 | **AI Understand** | HTTP Request | Sends the message to DeepSeek, which returns structured data such as `{ intent: "price_inquiry", products: [...], lang: "en" }`. |
+| 7 | **AI Understand** | HTTP Request | Sends the message to DeepSeek (credential **SQ DeepSeek**), which returns structured data such as `{ intent: "price_inquiry", products: [...], lang: "en" }`. |
 | 8 | **Decide Reply** | Code | **The main brain.** It combines the AI's label, the conversation memory and the CRM prices, picks the next step, and writes the reply in English, Malay or Chinese. The solar sizing calculator is here too. It saves the updated memory. |
 
 Here Decide Reply writes:
@@ -47,13 +51,13 @@ Here Decide Reply writes:
 |---|---|---|---|
 | 9 | **Has Message?** | IF | Is there something to send? "No" happens, for example, when the staff form used an unknown case number; the error goes back to the form instead. |
 | 10 | **Send Reply** | HTTP Request | Asks the bot (`POST /send`) to send the reply. When an event brings a PDF (invoice or receipt), the reply is sent as that PDF with the text as its caption. |
-| 10a | **Save to CRM Lead (SQ-05)** | HTTP Request | Sends the customer's message, the reply and the details collected so far to [SQ-05](SQ-05-lead-log.md), which saves them on the customer's CRM Lead. It waits for SQ-05, so the Lead exists before a quotation is started. |
+| 10a | **Save to CRM Lead (SQ-05)** | Execute Workflow | Sends the customer's message, the reply and the details collected so far to [SQ-05](SQ-05-lead-log.md), which saves them on the customer's CRM Lead. It waits for SQ-05, so the Lead exists before a quotation is started. |
 | 11 | **Quote Requested?** | IF | Did this message finish a quotation request (name, phone, email and address all collected)? |
-| 12 | **Start Quote (SQ-02)** | HTTP Request | Hands the job to [SQ-02](SQ-02-build-send-quote.md). |
+| 12 | **Start Quote (SQ-02)** | Execute Workflow | Hands the job to [SQ-02](SQ-02-build-send-quote.md). |
 | 12a | **Accept Requested?** | IF | Did the customer accept the quotation ("ACCEPT")? |
-| 12b | **Start Accept (SQ-06)** | HTTP Request | Hands over to [SQ-06](SQ-06-accepted-quote.md), which makes the invoice and sends it with the payment options. |
+| 12b | **Start Accept (SQ-06)** | Execute Workflow | Hands over to [SQ-06](SQ-06-accepted-quote.md), which makes the invoice and sends it with the payment options. |
 | 13 | **Roof Check Requested?** | IF | Did the customer give an address instead of a roof size? |
-| 14 | **Start Roof Check (SQ-04)** | HTTP Request | Hands the address to [SQ-04](SQ-04-roof-check.md). |
+| 14 | **Start Roof Check (SQ-04)** | Execute Workflow | Hands the address to [SQ-04](SQ-04-roof-check.md). |
 | 15 | **Close CRM Case?** | IF | Did the customer type "cancel" while an engineer case was open? |
 | 16 | **Find CRM Case** | HTTP Request | Looks up that SuiteCRM Case by its exact name, `[SOLAR-SIZING] SZ-xxxxxx +<phone>`. |
 | 17 | **Case Still Open?** | IF | Skips the close if staff already closed it. |
@@ -84,6 +88,33 @@ The bot asks 6 questions, but only 3 are needed to size a system: the monthly bi
 
 If the customer answers only optional questions, for example "Home", the bot confirms them and asks only for what's still needed:
 > Thanks, noted: home. To size your system I still need your average monthly TNB bill (RM) or kWh used, the roof area for the panels (or the property address so I can check it) and the roof type…
+
+## Electricity bill (required before any quotation)
+
+The customer can send a **photo or PDF** of their electricity bill: TNB, SESB (Sabah) or SEB (Sarawak).
+
+1. The WhatsApp bot reads the text from the file (Google Vision for photos, pdf-extract for PDFs) and sends the text and the file to SQ-01.
+2. The AI picks out the provider, account no., name, premises address, bill date and period, tariff and **kWh used**. It ignores meter readings and the usage-history chart.
+3. The bot confirms what it read:
+   > Thanks, I've read your TNB bill:
+   > • Account no.: 2200 4417 8823 · • Tariff: Domestik · • Usage: 620 kWh · • Bill period: 2026-10-04 to 2026-11-03 · • Premises: 12 JALAN BUKIT…
+   > If anything is wrong, just tell me the right value.
+4. The values are used straight away:
+   - the **kWh** sizes the solar system. A two-month bill (45 to 70 days, common for SESB/SEB) is converted to per month, and the proposal says "Usage from your electricity bill: N kWh/month";
+   - the **tariff** sets the project type (Domestik → home, Komersial/B/C1/C2 → shop, Industri/D/E → factory) if the customer hasn't said;
+   - the **premises address** is used for the roof check if no roof area was given.
+5. SQ-05 saves the details and the file as a Note on the customer's CRM Lead. Only the kWh is kept, not the RM amounts.
+
+**No quotation without a bill.** When the customer asks for a quotation (one product, several products or a solar system) and hasn't sent a bill yet, the bot asks for it first. Prices and browsing stay free. Once the bill arrives, the bot carries on: the details form for a product quotation, or the proposal sized again from the real kWh for a solar system.
+
+| Situation | Bot reply |
+|---|---|
+| The photo isn't a bill | "That does not look like an electricity bill…" |
+| Nothing could be read (blurry photo) | "Sorry, I could not read that file. Please send a clearer photo…" |
+| A bill, but the kWh can't be read | Shows what it read, then asks the customer to type the kWh. That typed number is used and saved. |
+| Page 2 of the same bill | Merged with page 1 (same day and account). |
+
+The bill details stay in the conversation memory for 24 hours (14 days during a proposal or quotation). The text read from the photo is not saved in the chat log or on the Lead.
 
 ## Several products at once
 

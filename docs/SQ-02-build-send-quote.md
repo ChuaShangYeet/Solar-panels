@@ -1,6 +1,6 @@
 # SQ-02 Build & Send Quote
 
-**n8n ID:** `SALESQ02QUOTE001` · **Trigger:** webhook `/webhook/sales-quote-build` · **Started by:** SQ-01, once all customer details are collected
+**n8n ID:** `SALESQ02QUOTE001` · **Trigger:** *Called by SQ-01* (Execute Workflow) · **Started by:** SQ-01, once all customer details are collected
 
 New to n8n? Read [README.md](README.md) first.
 
@@ -39,8 +39,8 @@ Example: Ali confirmed his details for **12 × Solar Panel 620W**.
 
 | # | Node | Type | What it does |
 |---|---|---|---|
-| 1 | **Quote Request** | Webhook | The front door. It answers SQ-01 "received" **immediately**, so SQ-01 isn't kept waiting while the PDF is made. |
-| 2 | **Check & Prepare** | Code | The security guard. It checks the secret header, that a name, phone and at least one item exist, and that the bot address looks right. If anything fails, it returns nothing and **the workflow just stops**. It also splits "Ali Bin Ahmad" into first name "Ali" and last name "Bin Ahmad" for the CRM. |
+| 1 | **Called by SQ-01** | When Executed by Another Workflow | The front door. SQ-01 doesn't wait for it, so the customer isn't kept waiting while the PDF is made. Then *Settings → Config* read the SQ Settings table. |
+| 2 | **Check & Prepare** | Code | Checks that a name, phone and at least one item exist, and that the bot address looks right. If anything fails, it returns nothing and **the workflow just stops**. It also splits "Ali Bin Ahmad" into first name "Ali" and last name "Bin Ahmad" for the CRM. |
 | 3 | **CRM Token** | HTTP Request | Logs in to SuiteCRM (the same visitor badge as in SQ-01). |
 | 4 | **Find Contact** | HTTP Request | Searches CRM Contacts for this **mobile number**. Is Ali already a customer? |
 | 5 | **Contact Found?** | IF | **True:** use the existing contact. **False:** go to Create Contact. |
@@ -68,7 +68,7 @@ Both paths join again at the next node. This is a common n8n pattern: an IF spli
 
 ## Where to find the result in SuiteCRM
 
-Each new quote is assigned to SuiteCRM user **Yeet** by the **Assign Quote** step, which runs after Captions. If it fails, the PDF is still sent. Change the user with `ASSIGNEE_ID` in `../n8n/build.py`.
+Each new quote is assigned to SuiteCRM user **Yeet** by the **Assign Quote** step, which runs after Captions. If it fails, the PDF is still sent. Change the user with `assignee_id` in the SQ Settings table.
 
 - **Quotes** module: a quote named `[WA] Q-2026…`, with its line items and the Bill To details.
 - On that quote, under **History / Notes**: the PDF file.

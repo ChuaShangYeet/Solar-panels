@@ -1,14 +1,11 @@
 // SQ-02 · Check & Prepare
 // Accepts either one product (Scenario 1: product + qty) or a product list (Scenario 2: items[]).
-const req = $input.first().json;
-const headers = req.headers || {};
-const secret = $env.N8N_FORWARD_SECRET || '';
-if (!secret || headers['x-webhook-secret'] !== secret) return [];
-
-const b = req.body || {};
+// Called by SQ-01 (Execute Workflow), so no secret check is needed here.
+const b = $('Called by SQ-01').first().json.data || {};
 const c = b.customer || {};
+const botUrl = $('Config').first().json.bot_url;   // bot_url in SQ Settings
 if (!c.name || !c.phone) return [];
-if (!/^http:\/\/[a-z0-9-]+:3200$/.test(String(b.bot_url || ''))) return [];
+if (!/^https?:\/\/[\w.-]+(:\d+)?(\/[\w.\/-]*)?$/.test(botUrl)) return [];
 
 let items = [];
 if (Array.isArray(b.items) && b.items.length) {
@@ -24,7 +21,7 @@ if (!items.length) return [];
 const name = String(c.name).trim();
 const parts = name.split(/\s+/);
 return [{ json: {
-  bot_url: b.bot_url,
+  bot_url: botUrl,
   to: String(b.phone || '').replace(/\D/g, ''),
   jid: String(b.jid || ''),
   lang: ['en', 'ms', 'zh'].includes(b.lang) ? b.lang : 'en',

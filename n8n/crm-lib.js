@@ -1,24 +1,17 @@
 // ── SuiteCRM helper (build.py puts this at the top of the SQ-02/05/06 CRM Code nodes) ──
-// crm.list / crm.get / crm.create / crm.update / crm.link — one login per execution.
+// crm.list / crm.get / crm.create / crm.update / crm.link. The login happens in the "CRM Token" node before this one
+// (credential "SQ SuiteCRM"), so no password is ever in the code. Address and ids: the SQ Settings data table.
 const helpers = this.helpers;
-const CRM_API = $env.SUITECRM_URL + '/Api';
-const ASSIGNEE = '__ASSIGNEE_ID__';                 // SuiteCRM user who owns new records (build.py ASSIGNEE_ID)
-const MYR = 'dbca160a-ec8a-4b11-93d4-9da8ff8910b4'; // Ringgit Malaysia currency id in SuiteCRM
+const CRM_API = CFG.crm_url + '/Api';
+const ASSIGNEE = CFG.assignee_id || '';   // SuiteCRM user who owns new records ('' = unassigned)
+const MYR = CFG.currency_id || '-99';     // id of the quotation currency (RM) in SuiteCRM; -99 = the CRM's default currency
 const enc = encodeURIComponent;
 const dayKL = (plus = 0) => new Date(Date.now() + 8 * 3600e3 + plus * 86400e3).toISOString().slice(0, 10);
 const crm = (() => {
-  let token = '';
+  const token = ($('CRM Token').first().json || {}).access_token;
   const parse = r => (typeof r === 'string' ? (r ? JSON.parse(r) : {}) : r || {});
   async function call(method, path, body) {
-    if (!token) {
-      const form = ['grant_type=password',
-        'client_id=' + enc($env.SUITECRM_OAUTH_CLIENT_ID), 'client_secret=' + enc($env.SUITECRM_OAUTH_CLIENT_SECRET),
-        'username=' + enc($env.SUITECRM_USER), 'password=' + enc($env.SUITECRM_PASS)].join('&');
-      const t = parse(await helpers.httpRequest({ method: 'POST', url: CRM_API + '/access_token',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form }));
-      token = t.access_token;
-      if (!token) throw new Error('SuiteCRM login failed');
-    }
+    if (!token) throw new Error('SuiteCRM login failed: check the "SQ SuiteCRM" credential and crm_url in SQ Settings');
     const opt = { method, url: CRM_API + path, headers: { Authorization: 'Bearer ' + token,
       Accept: 'application/vnd.api+json', 'Content-Type': 'application/vnd.api+json' } };
     if (body !== undefined) opt.body = JSON.stringify(body);

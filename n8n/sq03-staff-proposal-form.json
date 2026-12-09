@@ -96,33 +96,41 @@
     },
     {
       "parameters": {
-        "method": "POST",
-        "url": "http://localhost:5678/webhook/sales-chat",
-        "options": {
-          "response": {
-            "response": {
-              "responseFormat": "json"
-            }
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "SALESQ01CHAT0001"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "data": "={{ $json.body }}"
           },
-          "timeout": 60000
-        },
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
+          "matchingColumns": [],
+          "schema": [
             {
-              "name": "x-webhook-secret",
-              "value": "={{ $env.N8N_FORWARD_SECRET }}"
+              "id": "data",
+              "displayName": "data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object",
+              "removed": false
             }
-          ]
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
         },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify($json.body) }}"
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
       },
       "id": "5a1e0003-0000-4000-8000-000000000004",
       "name": "Send to SQ-01",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
       "position": [
         660,
         -100

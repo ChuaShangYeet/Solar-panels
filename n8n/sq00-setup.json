@@ -1,0 +1,191 @@
+{
+  "id": "SALESQ00SETUP001",
+  "name": "SQ-00 Setup (run once: creates the SQ Settings table)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "5a1e0000-0000-4000-8000-000000000001",
+      "name": "Run Setup",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "table",
+        "operation": "create",
+        "tableName": "SQ Settings",
+        "columns": {
+          "column": [
+            {
+              "name": "key",
+              "type": "string"
+            },
+            {
+              "name": "value",
+              "type": "string"
+            },
+            {
+              "name": "note",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {
+          "createIfNotExists": true
+        }
+      },
+      "id": "5a1e0000-0000-4000-8000-000000000002",
+      "name": "Create Settings Table",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        220,
+        0
+      ],
+      "notes": "Keeps the table if it's already there",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// One row per setting. Values are only used for rows that don't exist yet.\nreturn [{\"key\": \"public_url\", \"value\": \"\", \"note\": \"Public address of this n8n, e.g. https://n8n.yourdomain.com/ (payment links and the staff form)\"}, {\"key\": \"bot_url\", \"value\": \"\", \"note\": \"The WhatsApp bot that sends the replies, e.g. http://chatbot-bot-clientname-1:3200\"}, {\"key\": \"crm_url\", \"value\": \"\", \"note\": \"SuiteCRM address where /Api/access_token answers. SuiteCRM 8: https://crm.yourdomain.com/public, SuiteCRM 7: no /public\"}, {\"key\": \"company_name\", \"value\": \"\", \"note\": \"Company name on the invoice, receipt and payment page (same as the bot's QUOTE_COMPANY)\"}, {\"key\": \"company_line\", \"value\": \"\", \"note\": \"One line under the company name on the PDFs, e.g. Solar systems & installation, Malaysia\"}, {\"key\": \"assignee_id\", \"value\": \"\", \"note\": \"SuiteCRM user id (36 characters) that owns new Leads, Quotes, Cases and Projects. Empty = unassigned\"}, {\"key\": \"currency_id\", \"value\": \"-99\", \"note\": \"SuiteCRM currency id for Ringgit. -99 if RM is the CRM's default currency\"}, {\"key\": \"staff_wa\", \"value\": \"\", \"note\": \"Staff WhatsApp number(s) told about new engineer cases, digits only, comma separated. Empty = no alert\"}, {\"key\": \"staff_surveyor\", \"value\": \"\", \"note\": \"SuiteCRM user id for site survey tasks. Empty = assignee_id\"}, {\"key\": \"staff_permit\", \"value\": \"\", \"note\": \"SuiteCRM user id for SEDA / TNB application tasks. Empty = assignee_id\"}, {\"key\": \"staff_procurement\", \"value\": \"\", \"note\": \"SuiteCRM user id for equipment order tasks. Empty = assignee_id\"}, {\"key\": \"staff_installer\", \"value\": \"\", \"note\": \"SuiteCRM user id for installation, testing and handover tasks. Empty = assignee_id\"}, {\"key\": \"deepseek_model\", \"value\": \"deepseek-chat\", \"note\": \"DeepSeek model name\"}, {\"key\": \"roof_check\", \"value\": \"off\", \"note\": \"on = estimate the roof from the customer's address with Google (needs the SQ Google Maps credential). off = staff do it\"}].map(r => ({ json: r }));"
+      },
+      "id": "5a1e0000-0000-4000-8000-000000000003",
+      "name": "Default Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "operation": "rowNotExists",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "SQ Settings"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "key",
+              "condition": "eq",
+              "keyValue": "={{ $json.key }}"
+            }
+          ]
+        }
+      },
+      "id": "5a1e0000-0000-4000-8000-000000000004",
+      "name": "Only New Settings",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        0
+      ],
+      "notes": "Never overwrites a value you already set",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "SQ Settings"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "5a1e0000-0000-4000-8000-000000000005",
+      "name": "Add Rows",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Setup, step by step\n1. **Credentials** (left menu → Credentials): open each one and fill it in.\n   - **SQ WhatsApp Bot**: Name `x-webhook-secret`, Value = the bot's N8N_FORWARD_SECRET\n   - **SQ SuiteCRM**: the JSON with client_id, client_secret, username, password\n   - **SQ DeepSeek**: API key\n   - **SQ Google Maps**: Name `key`, Value = Google key (only if roof_check is on)\n2. Click **Execute workflow** below. It creates the **SQ Settings** data table (running it again only adds missing rows).\n3. Left menu → **Data tables → SQ Settings**: fill in the **value** column. The **note** column says what each one is.\n4. Publish SQ-01 to SQ-07.",
+        "height": 360,
+        "width": 620,
+        "color": 4
+      },
+      "id": "5a1e0000-0000-4000-8000-000000000006",
+      "name": "Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -420
+      ]
+    }
+  ],
+  "connections": {
+    "Run Setup": {
+      "main": [
+        [
+          {
+            "node": "Create Settings Table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Settings Table": {
+      "main": [
+        [
+          {
+            "node": "Default Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Default Rows": {
+      "main": [
+        [
+          {
+            "node": "Only New Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only New Settings": {
+      "main": [
+        [
+          {
+            "node": "Add Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kuala_Lumpur",
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all"
+  },
+  "active": false,
+  "pinData": {}
+}

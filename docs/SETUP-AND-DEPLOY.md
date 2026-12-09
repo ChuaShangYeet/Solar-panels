@@ -4,13 +4,15 @@ Built 2026-11-27. The customer chats in plain English, Malay or Chinese → gets
 
 ## What runs where
 
+> **v2 (2026-12-08)** is in `n8n/`: keys in n8n Credentials, client settings in the SQ Settings data table (made by SQ-00 Setup), workflows calling each other with Execute Workflow ([README.md](README.md#v2-keys-settings-and-sub-workflows)). The live server runs v2 since 2026-12-08 (full flow tested with a fake number). v1 is in this repository's git history.
+
 | Piece | Where | Notes |
 |---|---|---|
 | WhatsApp number | **601158585878**: tenant `solar-quote` (user id 6), container `chatbot-bot-solar-quote-1` | Env `N8N_CHAT_URL` sends every 1:1 text and voice message to n8n. The demo number 60102564155 (`quote-demo-bot`) was switched back to normal replies. |
 | SQ-01 Sales Chat | n8n `SALESQ01CHAT0001`, webhook `/webhook/sales-chat` | CRM catalogue → DeepSeek understands the message → state machine → reply |
-| SQ-02 Build & Send Quote | n8n `SALESQ02QUOTE001`, webhook `/webhook/sales-quote-build` | Find/create CRM Contact → bot `/quote/build` → attach PDF as a CRM Note → send PDF |
+| SQ-02 Build & Send Quote | n8n `SALESQ02QUOTE001`, called by SQ-01 (v1 used webhook `/webhook/sales-quote-build`) | Find/create CRM Contact → bot `/quote/build` → attach PDF as a CRM Note → send PDF |
 | SQ-03 Staff Solar Proposal Form | n8n `SALESQ03STAFF001`, form `https://n8n.example.com/form/solar-proposal` | Staff enter the case no. and `PART-NUMBER x QTY` lines → SQ-01 prices them and sends them to the customer |
-| SQ-04 Roof Check & Staff Hand-off | n8n `SALESQ04ROOF0001`, webhook `/webhook/sales-roof-check` | Address → Google Geocoding + Solar API (needs env `GOOGLE_SOLAR_API_KEY`, **not set yet**) → else a SuiteCRM Case `[SOLAR-SIZING] SZ-xxxxxx` for staff (+ optional staff WhatsApp: `CONFIG.STAFF_WA` in `sq04-case.js`) |
+| SQ-04 Roof Check & Staff Hand-off | n8n `SALESQ04ROOF0001`, called by SQ-01 (v1 used webhook `/webhook/sales-roof-check`) | Address → Google Geocoding + Solar API (v2: `roof_check` = `on` + credential SQ Google Maps; **off for now**) → else a SuiteCRM Case `[SOLAR-SIZING] SZ-xxxxxx` for staff (+ optional staff WhatsApp: `staff_wa` in SQ Settings) |
 | Chat state | SQ-01 workflow static data | Casual chats reset after 30 min of silence; contact details kept 24 h; solar proposals and staff cases kept 14 days |
 | Products | SuiteCRM `AOS_Products` | Scenario 1 demo: 450W RM480, 550W RM620, 5kW inverter RM4,800. Scenario 2 demo catalogue: 14 `SOLAR-*` items with a `SPEC {...}` line in the description (panel, inverters, hybrid, battery, mounting per roof type, protection kits, installation per kWp). **All prices are placeholders.** |
 
@@ -44,7 +46,7 @@ After `publish:workflow` and `docker restart hermes-n8n-vps`, wait **about 45 s*
 ## Files
 
 - `console/`: **Solar Desk**, the staff web console (2026-11-30). It shows CRM cases, quotes, products and live chats, sends engineer proposals and WhatsApp messages, and checks sizing rules. See `console/README.md`.
-- `bot/`: the 3 changed bot files, as deployed to `/docker/chatbot-code/`. `vps-original/` holds the previous versions.
+- `bot/`: the 3 changed bot files, as deployed to `/docker/chatbot-code/`. `windows-bot.mjs` also forwards photos and PDFs (the electricity bill) to n8n with the text read by Google Vision / pdf-extract (2026-12-07; backup on vps1: `windows-bot.mjs.bak-20261207-bill`). `vps-original/` holds the previous versions.
   - `windows-bot.mjs`: `N8N_CHAT_URL` / `N8N_CHAT_NUMBERS` routing with a per-customer queue (after the guard, rate limit and breaker checks). `/send` accepts an optional `jid`. `/quote/build` accepts `customer`, `items[].product_id` and `title_prefix`.
   - `ocr-quote.mjs`: `buildQuote` links the CRM Quote to the contact and address and pins an exact product id. If every product on the quote has the same CRM currency (e.g. Ringgit Malaysia), the quote, its line group and its lines get that `currency_id`. Products with no currency keep the CRM default, as before.
   - `quote-pdf.mjs`: adds a "Bill To" block.

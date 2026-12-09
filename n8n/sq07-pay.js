@@ -1,9 +1,9 @@
 // SQ-07 · Record Payment (POST /webhook/solar-pay from the payment page). DEMO: no card is charged.
 // Fixes the plan on the first payment, records the payment on the CRM Invoice (Description + status),
 // saves a receipt PDF on the Invoice and sends it to the customer on WhatsApp (through SQ-01).
-const b = $input.first().json.body || {};
+const b = $('Pay Button').first().json.body || {};
 const invId = String(b.inv || ''), n = Number(b.n);
-const page = (msg, ok) => [{ json: { html: htmlPage('Payment', `<div class="card">${ok ? '<div class="ok">Payment received</div>' : ''}<p>${msg}</p>
+const page = (msg, ok) => [{ json: { events: EVENTS, html: htmlPage('Payment', `<div class="card">${ok ? '<div class="ok">Payment received</div>' : ''}<p>${msg}</p>
 <p><a href="${esc(payLink(invId))}">Back to the invoice</a></p></div>`) } }];
 if (!/^[0-9a-f-]{36}$/i.test(invId) || !(n >= 1)) return page('This payment request is not valid.');
 const I = await crm.get('AOS_Invoices', invId).catch(() => null);
@@ -59,14 +59,9 @@ await crm.create('Notes', { name: `Receipt ${rc} (${rm(next.amt)})`, filename: f
   filecontents: pdf, parent_type: 'AOS_Invoices', parent_id: invId, contact_id: a.billing_contact_id || '', assigned_user_id: ASSIGNEE,
   description: `Payment ${next.n} of ${sch.length}, ${rm(next.amt)}, credit card **** 4242 (DEMO, nothing charged). n8n SQ-07.` });
 
-// WhatsApp receipt
-let sent = false;
-if (st.wa) {
-  await helpers.httpRequest({ method: 'POST', url: 'http://localhost:5678/webhook/sales-chat',
-    headers: { 'x-webhook-secret': $env.N8N_FORWARD_SECRET, 'Content-Type': 'application/json' }, timeout: 60000,
-    body: JSON.stringify({ event: 'payment_received', from: st.wa, invoice_id: invId, invoice_no: no, plan: st.plan, total, rc, amt: next.amt, n: next.n, of: sch.length,
-      next: after ? { amt: after.amt, due: after.due } : null, pdf_base64: pdf, file_name: fileName }) })
-    .then(() => { sent = true; }).catch(() => {});
-}
+// WhatsApp receipt: sent through SQ-01 by the nodes after the page ("Receipt Events" → "Send Receipt (SQ-01)")
+const sent = !!st.wa;
+if (sent) EVENTS.push({ event: 'payment_received', from: st.wa, invoice_id: invId, invoice_no: no, plan: st.plan, total, rc, amt: next.amt, n: next.n, of: sch.length,
+  next: after ? { amt: after.amt, due: after.due } : null, pdf_base64: pdf, file_name: fileName });
 return page(`${rm(next.amt)} paid by credit card (demo). Receipt <strong>${esc(rc)}</strong>${sent ? ' has been sent to your WhatsApp' : ' is saved with your invoice'}.` +
   (after ? `<br>Next payment: ${rm(after.amt)}, due ${esc(after.due)}.` : '<br>Your invoice is now fully paid.'), true);

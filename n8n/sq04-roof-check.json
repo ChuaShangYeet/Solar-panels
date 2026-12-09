@@ -4,33 +4,73 @@
   "nodes": [
     {
       "parameters": {
-        "httpMethod": "POST",
-        "path": "sales-roof-check",
-        "responseMode": "onReceived",
-        "options": {}
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "data",
+              "type": "object"
+            }
+          ]
+        }
       },
       "id": "5a1e0004-0000-4000-8000-000000000001",
-      "name": "Roof Check Request",
-      "type": "n8n-nodes-base.webhook",
-      "typeVersion": 2,
+      "name": "Called by SQ-01",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
       "position": [
         0,
         0
       ],
-      "notes": "From SQ-01 when the customer gave an address",
-      "notesInFlow": true,
-      "webhookId": "5a1e0004-aaaa-4000-8000-0000000000a4"
+      "notes": "The customer gave an address",
+      "notesInFlow": true
     },
     {
       "parameters": {
-        "jsCode": "// SQ-04 · Check & Prepare\n// Called by SQ-01 when a customer gives an address instead of a roof size.\n// Automatic roof estimate needs $env.GOOGLE_SOLAR_API_KEY (Geocoding + Solar API enabled).\n// Without it, or when the result isn't trustworthy, the request goes to staff.\nconst req = $input.first().json;\nconst headers = req.headers || {};\nconst secret = $env.N8N_FORWARD_SECRET || '';\nif (!secret || headers['x-webhook-secret'] !== secret) return [];\nconst b = req.body || {};\nconst phone = String(b.phone || '').replace(/\\D/g, '');\nif (!phone || !b.address) return [];\nif (!/^http:\\/\\/[a-z0-9-]+:3200$/.test(String(b.bot_url || ''))) return [];\nreturn [{ json: {\n  phone,\n  jid: String(b.jid || ''),\n  bot_url: b.bot_url,\n  lang: ['en', 'ms', 'zh'].includes(b.lang) ? b.lang : 'en',\n  address: String(b.address).slice(0, 300),\n  customer_name: String(b.customer_name || '').slice(0, 100),\n  project: b.project || {},\n  has_key: !!($env.GOOGLE_SOLAR_API_KEY || ''),\n} }];\n"
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "SQ Settings"
+        },
+        "returnAll": true
+      },
+      "id": "5a1e0004-0000-4000-8000-000000000010",
+      "name": "Settings",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        220,
+        0
+      ],
+      "notes": "Data table SQ Settings (n8n → Data tables)",
+      "notesInFlow": true,
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Turns the SQ Settings rows (key, value) into one object: $('Config').first().json.<key>\nconst cfg = {};\nfor (const r of $('Settings').all()) { const k = String(r.json.key || '').trim(); if (k) cfg[k] = String(r.json.value ?? '').trim(); }\nconst url = v => String(v || '').trim().replace(/\\/+$/, '');\ncfg.bot_url = url(cfg.bot_url); cfg.crm_url = url(cfg.crm_url); cfg.public_url = url(cfg.public_url) + '/';\nreturn [{ json: cfg }];"
+      },
+      "id": "5a1e0004-0000-4000-8000-000000000011",
+      "name": "Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// SQ-04 · Check & Prepare\n// Called by SQ-01 when a customer gives an address instead of a roof size.\n// Automatic roof estimate: roof_check = on in SQ Settings, and the \"SQ Google Maps\" credential (Geocoding + Solar API).\n// When it's off, or the result isn't trustworthy, the request goes to staff.\nconst cfg = $('Config').first().json;\nconst b = $('Called by SQ-01').first().json.data || {};\nconst phone = String(b.phone || '').replace(/\\D/g, '');\nif (!phone || !b.address) return [];\nif (!/^https?:\\/\\/[\\w.-]+(:\\d+)?(\\/[\\w.\\/-]*)?$/.test(cfg.bot_url)) return [];\nreturn [{ json: {\n  phone,\n  jid: String(b.jid || ''),\n  bot_url: cfg.bot_url,\n  lang: ['en', 'ms', 'zh'].includes(b.lang) ? b.lang : 'en',\n  address: String(b.address).slice(0, 300),\n  customer_name: String(b.customer_name || '').slice(0, 100),\n  project: b.project || {},\n  has_key: /^(on|yes|true|1)$/i.test(cfg.roof_check || ''),\n} }];\n"
       },
       "id": "5a1e0004-0000-4000-8000-000000000002",
       "name": "Check & Prepare",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        220,
+        660,
         0
       ]
     },
@@ -60,14 +100,14 @@
         "options": {}
       },
       "id": "5a1e0004-0000-4000-8000-000000000003",
-      "name": "Have Google Key?",
+      "name": "Roof Check On?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        440,
+        880,
         0
       ],
-      "notes": "env GOOGLE_SOLAR_API_KEY",
+      "notes": "roof_check in SQ Settings",
       "notesInFlow": true
     },
     {
@@ -82,6 +122,8 @@
           },
           "timeout": 30000
         },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
         "sendQuery": true,
         "queryParameters": {
           "parameters": [
@@ -96,10 +138,6 @@
             {
               "name": "components",
               "value": "country:MY"
-            },
-            {
-              "name": "key",
-              "value": "={{ $env.GOOGLE_SOLAR_API_KEY }}"
             }
           ]
         }
@@ -109,10 +147,18 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        660,
+        1100,
         -120
       ],
-      "onError": "continueRegularOutput"
+      "notes": "Credential SQ Google Maps",
+      "notesInFlow": true,
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpQueryAuth": {
+          "id": "SQCREDGOOGLE0001",
+          "name": "SQ Google Maps"
+        }
+      }
     },
     {
       "parameters": {
@@ -126,6 +172,8 @@
           },
           "timeout": 30000
         },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
         "sendQuery": true,
         "queryParameters": {
           "parameters": [
@@ -140,10 +188,6 @@
             {
               "name": "requiredQuality",
               "value": "BASE"
-            },
-            {
-              "name": "key",
-              "value": "={{ $env.GOOGLE_SOLAR_API_KEY }}"
             }
           ]
         }
@@ -153,10 +197,16 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        880,
+        1320,
         -120
       ],
-      "onError": "continueRegularOutput"
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpQueryAuth": {
+          "id": "SQCREDGOOGLE0001",
+          "name": "SQ Google Maps"
+        }
+      }
     },
     {
       "parameters": {
@@ -167,7 +217,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1100,
+        1540,
         -120
       ],
       "notes": "Trust only a precise, plausible single-building result",
@@ -175,14 +225,14 @@
     },
     {
       "parameters": {
-        "jsCode": "return [{ json: { ok: false, reason: 'automatic roof check not configured (no GOOGLE_SOLAR_API_KEY)', area_m2: 0, max_panels: 0 } }];"
+        "jsCode": "return [{ json: { ok: false, reason: 'automatic roof check is off (roof_check in SQ Settings)', area_m2: 0, max_panels: 0 } }];"
       },
       "id": "5a1e0004-0000-4000-8000-000000000007",
-      "name": "No Google Key",
+      "name": "Roof Check Off",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1100,
+        1540,
         120
       ]
     },
@@ -216,41 +266,49 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        1320,
+        1760,
         0
       ]
     },
     {
       "parameters": {
-        "method": "POST",
-        "url": "http://localhost:5678/webhook/sales-chat",
-        "options": {
-          "response": {
-            "response": {
-              "responseFormat": "json"
-            }
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "SALESQ01CHAT0001"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "data": "={{ { event: 'roof_result', from: $('Check & Prepare').first().json.phone, ok: true, area_m2: $json.area_m2, max_panels: $json.max_panels, source: $json.source } }}"
           },
-          "timeout": 60000
-        },
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
+          "matchingColumns": [],
+          "schema": [
             {
-              "name": "x-webhook-secret",
-              "value": "={{ $env.N8N_FORWARD_SECRET }}"
+              "id": "data",
+              "displayName": "data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object",
+              "removed": false
             }
-          ]
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
         },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ event: 'roof_result', from: $('Check & Prepare').first().json.phone, ok: true, area_m2: $json.area_m2, max_panels: $json.max_panels, source: $json.source }) }}"
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
       },
       "id": "5a1e0004-0000-4000-8000-000000000009",
-      "name": "Send Roof Result",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
+      "name": "Send Roof Result (SQ-01)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
       "position": [
-        1540,
+        1980,
         -120
       ],
       "notes": "SQ-01 sizes the system and sends the proposal",
@@ -259,23 +317,23 @@
     },
     {
       "parameters": {
-        "jsCode": "// SQ-04 · Prepare Staff Case — text for the SuiteCRM Case and the staff WhatsApp alert.\n// CONFIG.STAFF_WA: staff WhatsApp number(s) to alert, comma separated digits (empty = CRM case only).\nconst CONFIG = {\n  STAFF_WA: '',   // staff WhatsApp number in digits, e.g. '60123456789'. Empty = no alert. (Redacted in this public copy.)\n  FORM_URL: 'https://n8n.example.com/form/solar-proposal',\n};\nconst b = $('Check & Prepare').first().json;\nconst r = $input.first().json;\nconst p = b.project || {};\nconst caseNo = 'SZ-' + Math.random().toString(36).slice(2, 8).toUpperCase();\nconst yesNo = v => (v === true ? 'yes' : v === false ? 'no' : 'not stated');\nconst desc = [\n  `Solar sizing needed — case ${caseNo}`,\n  `Customer WhatsApp: +${b.phone}${b.customer_name ? ' (' + b.customer_name + ')' : ''}`,\n  `Address: ${b.address}`,\n  `Map: https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.address)}`,\n  `Project type: ${p.type || 'not stated'}`,\n  `Monthly usage: ${p.monthly_kwh ? p.monthly_kwh + ' kWh' : p.monthly_bill_rm ? 'RM' + p.monthly_bill_rm + ' bill' : 'not stated'}`,\n  `Roof type: ${p.roof_type || 'not stated'} · Supply phase: ${p.phase || 'not stated'} · Battery: ${yesNo(p.battery)}`,\n  `Why automatic sizing failed: ${r.reason || 'unknown'}`,\n  '',\n  `To reply: open ${CONFIG.FORM_URL}, enter case ${caseNo} and the product lines (PART-NUMBER x QTY).`,\n  'The customer gets the list on WhatsApp and can customise it and ask for a quotation.',\n].join('\\n');\nconst staff = CONFIG.STAFF_WA.split(',').map(x => x.replace(/\\D/g, '')).filter(Boolean);\nreturn [{ json: {\n  case_no: caseNo,\n  case_name: `[SOLAR-SIZING] ${caseNo} +${b.phone}`.slice(0, 100),\n  description: desc,\n  staff_to: staff[0] || '',\n  staff_text: `☀️ New solar sizing request ${caseNo}\\nCustomer +${b.phone}\\n${b.address}\\nUsage: ${p.monthly_kwh ? p.monthly_kwh + ' kWh' : p.monthly_bill_rm ? 'RM' + p.monthly_bill_rm : '?'} · Roof: ${p.roof_type || '?'} · Phase: ${p.phase || '?'}\\nReply via ${CONFIG.FORM_URL}`,\n} }];\n"
+        "jsCode": "// SQ-04 · Prepare Staff Case — text for the SuiteCRM Case and the staff WhatsApp alert.\n// SQ Settings: staff_wa = staff WhatsApp number(s) to alert, comma separated digits (empty = CRM case only).\nconst CONFIG = {\n  STAFF_WA: String($('Config').first().json.staff_wa || ''),\n  FORM_URL: $('Config').first().json.public_url + 'form/solar-proposal',\n};\nconst b = $('Check & Prepare').first().json;\nconst r = $input.first().json;\nconst p = b.project || {};\nconst caseNo = 'SZ-' + Math.random().toString(36).slice(2, 8).toUpperCase();\nconst yesNo = v => (v === true ? 'yes' : v === false ? 'no' : 'not stated');\nconst desc = [\n  `Solar sizing needed — case ${caseNo}`,\n  `Customer WhatsApp: +${b.phone}${b.customer_name ? ' (' + b.customer_name + ')' : ''}`,\n  `Address: ${b.address}`,\n  `Map: https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.address)}`,\n  `Project type: ${p.type || 'not stated'}`,\n  `Monthly usage: ${p.monthly_kwh ? p.monthly_kwh + ' kWh' : p.monthly_bill_rm ? 'RM' + p.monthly_bill_rm + ' bill' : 'not stated'}`,\n  `Roof type: ${p.roof_type || 'not stated'} · Supply phase: ${p.phase || 'not stated'} · Battery: ${yesNo(p.battery)}`,\n  `Why automatic sizing failed: ${r.reason || 'unknown'}`,\n  '',\n  `To reply: open ${CONFIG.FORM_URL}, enter case ${caseNo} and the product lines (PART-NUMBER x QTY).`,\n  'The customer gets the list on WhatsApp and can customise it and ask for a quotation.',\n].join('\\n');\nconst staff = CONFIG.STAFF_WA.split(',').map(x => x.replace(/\\D/g, '')).filter(Boolean);\nreturn [{ json: {\n  case_no: caseNo,\n  case_name: `[SOLAR-SIZING] ${caseNo} +${b.phone}`.slice(0, 100),\n  description: desc,\n  staff_to: staff[0] || '',\n  staff_text: `☀️ New solar sizing request ${caseNo}\\nCustomer +${b.phone}\\n${b.address}\\nUsage: ${p.monthly_kwh ? p.monthly_kwh + ' kWh' : p.monthly_bill_rm ? 'RM' + p.monthly_bill_rm : '?'} · Roof: ${p.roof_type || '?'} · Phase: ${p.phase || '?'}\\nReply via ${CONFIG.FORM_URL}`,\n} }];\n"
       },
       "id": "5a1e0004-0000-4000-8000-00000000000a",
       "name": "Prepare Staff Case",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1540,
+        1980,
         120
       ],
-      "notes": "CONFIG.STAFF_WA = staff WhatsApp to alert",
+      "notes": "staff_wa in SQ Settings = staff WhatsApp to alert",
       "notesInFlow": true
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.SUITECRM_URL }}/Api/access_token",
+        "url": "={{ $('Config').first().json.crm_url }}/Api/access_token",
         "options": {
           "response": {
             "response": {
@@ -284,48 +342,34 @@
           },
           "timeout": 30000
         },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpCustomAuth",
         "sendBody": true,
-        "contentType": "form-urlencoded",
-        "bodyParameters": {
-          "parameters": [
-            {
-              "name": "grant_type",
-              "value": "password"
-            },
-            {
-              "name": "client_id",
-              "value": "={{ $env.SUITECRM_OAUTH_CLIENT_ID }}"
-            },
-            {
-              "name": "client_secret",
-              "value": "={{ $env.SUITECRM_OAUTH_CLIENT_SECRET }}"
-            },
-            {
-              "name": "username",
-              "value": "={{ $env.SUITECRM_USER }}"
-            },
-            {
-              "name": "password",
-              "value": "={{ $env.SUITECRM_PASS }}"
-            }
-          ]
-        }
+        "specifyBody": "json",
+        "jsonBody": "{}"
       },
       "id": "5a1e0004-0000-4000-8000-00000000000b",
       "name": "CRM Token",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1760,
+        2200,
         120
       ],
-      "notes": "Logs in to SuiteCRM",
-      "notesInFlow": true
+      "notes": "Logs in to SuiteCRM (credential SQ SuiteCRM)",
+      "notesInFlow": true,
+      "credentials": {
+        "httpCustomAuth": {
+          "id": "SQCREDSUITECRM01",
+          "name": "SQ SuiteCRM"
+        }
+      },
+      "executeOnce": true
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.SUITECRM_URL }}/Api/V8/module",
+        "url": "={{ $('Config').first().json.crm_url }}/Api/V8/module",
         "options": {
           "response": {
             "response": {
@@ -353,14 +397,14 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ data: { type: 'Cases', attributes: { name: $('Prepare Staff Case').first().json.case_name, description: $('Prepare Staff Case').first().json.description, priority: 'P2', status: 'New', assigned_user_id: '585e65e5-74b6-446c-ad5d-5b2cc7dac5c5' } } }) }}"
+        "jsonBody": "={{ JSON.stringify({ data: { type: 'Cases', attributes: { name: $('Prepare Staff Case').first().json.case_name, description: $('Prepare Staff Case').first().json.description, priority: 'P2', status: 'New', assigned_user_id: $('Config').first().json.assignee_id || '' } } }) }}"
       },
       "id": "5a1e0004-0000-4000-8000-00000000000c",
       "name": "Create CRM Case",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1980,
+        2420,
         120
       ],
       "notes": "Staff work queue in SuiteCRM",
@@ -397,7 +441,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        2200,
+        2640,
         120
       ]
     },
@@ -413,15 +457,8 @@
           },
           "timeout": 30000
         },
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "x-webhook-secret",
-              "value": "={{ $env.N8N_FORWARD_SECRET }}"
-            }
-          ]
-        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ to: $('Prepare Staff Case').first().json.staff_to, text: $('Prepare Staff Case').first().json.staff_text }) }}"
@@ -431,42 +468,56 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2420,
+        2860,
         40
       ],
-      "onError": "continueRegularOutput"
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "SQCREDWABOT00001",
+          "name": "SQ WhatsApp Bot"
+        }
+      }
     },
     {
       "parameters": {
-        "method": "POST",
-        "url": "http://localhost:5678/webhook/sales-chat",
-        "options": {
-          "response": {
-            "response": {
-              "responseFormat": "json"
-            }
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "SALESQ01CHAT0001"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "data": "={{ { event: 'staff_pending', from: $('Check & Prepare').first().json.phone, case_no: $('Prepare Staff Case').first().json.case_no } }}"
           },
-          "timeout": 60000
-        },
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
+          "matchingColumns": [],
+          "schema": [
             {
-              "name": "x-webhook-secret",
-              "value": "={{ $env.N8N_FORWARD_SECRET }}"
+              "id": "data",
+              "displayName": "data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object",
+              "removed": false
             }
-          ]
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
         },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ event: 'staff_pending', from: $('Check & Prepare').first().json.phone, case_no: $('Prepare Staff Case').first().json.case_no }) }}"
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
       },
       "id": "5a1e0004-0000-4000-8000-00000000000f",
-      "name": "Tell Customer: Staff",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
+      "name": "Tell Customer: Staff (SQ-01)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
       "position": [
-        2640,
+        3080,
         120
       ],
       "notes": "SQ-01 tells the customer an engineer will reply",
@@ -475,7 +526,29 @@
     }
   ],
   "connections": {
-    "Roof Check Request": {
+    "Called by SQ-01": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
       "main": [
         [
           {
@@ -490,14 +563,14 @@
       "main": [
         [
           {
-            "node": "Have Google Key?",
+            "node": "Roof Check On?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Have Google Key?": {
+    "Roof Check On?": {
       "main": [
         [
           {
@@ -508,7 +581,7 @@
         ],
         [
           {
-            "node": "No Google Key",
+            "node": "Roof Check Off",
             "type": "main",
             "index": 0
           }
@@ -548,7 +621,7 @@
         ]
       ]
     },
-    "No Google Key": {
+    "Roof Check Off": {
       "main": [
         [
           {
@@ -563,7 +636,7 @@
       "main": [
         [
           {
-            "node": "Send Roof Result",
+            "node": "Send Roof Result (SQ-01)",
             "type": "main",
             "index": 0
           }
@@ -621,7 +694,7 @@
         ],
         [
           {
-            "node": "Tell Customer: Staff",
+            "node": "Tell Customer: Staff (SQ-01)",
             "type": "main",
             "index": 0
           }
@@ -632,7 +705,7 @@
       "main": [
         [
           {
-            "node": "Tell Customer: Staff",
+            "node": "Tell Customer: Staff (SQ-01)",
             "type": "main",
             "index": 0
           }

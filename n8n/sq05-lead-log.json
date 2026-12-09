@@ -4,33 +4,109 @@
   "nodes": [
     {
       "parameters": {
-        "httpMethod": "POST",
-        "path": "sales-lead-log",
-        "responseMode": "lastNode",
-        "options": {}
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "data",
+              "type": "object"
+            }
+          ]
+        }
       },
       "id": "5a1e0005-0000-4000-8000-000000000001",
-      "name": "Lead Log",
-      "type": "n8n-nodes-base.webhook",
-      "typeVersion": 2,
+      "name": "Called by SQ-01",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
       "position": [
         0,
         0
       ],
-      "notes": "From SQ-01 after every reply",
-      "notesInFlow": true,
-      "webhookId": "5a1e0005-aaaa-4000-8000-0000000000a5"
+      "notes": "After every reply",
+      "notesInFlow": true
     },
     {
       "parameters": {
-        "jsCode": "// ── SuiteCRM helper (build.py puts this at the top of the SQ-02/05/06 CRM Code nodes) ──\n// crm.list / crm.get / crm.create / crm.update / crm.link — one login per execution.\nconst helpers = this.helpers;\nconst CRM_API = $env.SUITECRM_URL + '/Api';\nconst ASSIGNEE = '585e65e5-74b6-446c-ad5d-5b2cc7dac5c5';                 // SuiteCRM user who owns new records (build.py ASSIGNEE_ID)\nconst MYR = 'dbca160a-ec8a-4b11-93d4-9da8ff8910b4'; // Ringgit Malaysia currency id in SuiteCRM\nconst enc = encodeURIComponent;\nconst dayKL = (plus = 0) => new Date(Date.now() + 8 * 3600e3 + plus * 86400e3).toISOString().slice(0, 10);\nconst crm = (() => {\n  let token = '';\n  const parse = r => (typeof r === 'string' ? (r ? JSON.parse(r) : {}) : r || {});\n  async function call(method, path, body) {\n    if (!token) {\n      const form = ['grant_type=password',\n        'client_id=' + enc($env.SUITECRM_OAUTH_CLIENT_ID), 'client_secret=' + enc($env.SUITECRM_OAUTH_CLIENT_SECRET),\n        'username=' + enc($env.SUITECRM_USER), 'password=' + enc($env.SUITECRM_PASS)].join('&');\n      const t = parse(await helpers.httpRequest({ method: 'POST', url: CRM_API + '/access_token',\n        headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form }));\n      token = t.access_token;\n      if (!token) throw new Error('SuiteCRM login failed');\n    }\n    const opt = { method, url: CRM_API + path, headers: { Authorization: 'Bearer ' + token,\n      Accept: 'application/vnd.api+json', 'Content-Type': 'application/vnd.api+json' } };\n    if (body !== undefined) opt.body = JSON.stringify(body);\n    return parse(await helpers.httpRequest(opt));\n  }\n  return {\n    call,\n    list: async (module, query) => (await call('GET', `/V8/module/${module}?${query}`)).data || [],\n    get: async (module, id) => (await call('GET', `/V8/module/${module}/${id}`)).data,\n    create: async (type, attributes) => (await call('POST', '/V8/module', { data: { type, attributes } })).data,\n    update: async (type, id, attributes) => (await call('PATCH', '/V8/module', { data: { type, id, attributes } })).data,\n    link: (module, id, linkName, type, relId) =>\n      call('POST', `/V8/module/${module}/${id}/relationships/${linkName}`, { data: { type, id: relId } }),\n  };\n})();\nconst splitName = full => {\n  const p = String(full || '').trim().split(/\\s+/).filter(Boolean);\n  return p.length > 1 ? { first_name: p[0], last_name: p.slice(1).join(' ') } : { first_name: '', last_name: p[0] || '' };\n};\n// ── end of helper ──\n\n// SQ-05 · Save to Lead — one SuiteCRM Lead per WhatsApp number, with the chat written into its Description.\n// Called by SQ-01 after every reply. First message → new Lead (status New); later messages are appended,\n// and the name / company / email / address are filled in as the customer gives them.\nconst req = $('Lead Log').first().json;\nif ((req.headers || {})['x-webhook-secret'] !== $env.N8N_FORWARD_SECRET) return [{ json: { ok: false, reason: 'bad secret' } }];\nconst b = req.body || {};\nconst phone = String(b.phone || '').replace(/\\D/g, '');\nif (!/^\\d{4,15}$/.test(phone)) return [{ json: { ok: false, reason: 'no phone' } }];\nconst d = b.details || {};\nconst MAX_LOG = 20000;   // characters of chat kept on the Lead (oldest lines are dropped)\n\nconst stamp = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');\nconst clean = v => String(v || '').replace(/\\s+/g, ' ').trim();\nconst lines = [];\nif (clean(b.in_text)) lines.push(`[${stamp}] Customer: ${clean(b.in_text).slice(0, 500)}`);\nif (clean(b.out_text)) lines.push(`[${stamp}] Bot: ${clean(b.out_text).slice(0, 800)}`);\n\nconst company = d.company && d.company !== '-' ? clean(d.company).slice(0, 100) : '';\nconst name = clean(d.name) || clean(b.push_name);\nconst want = {};\nif (name) Object.assign(want, splitName(name));\nif (company) want.account_name = company;\nif (d.email) want.email1 = String(d.email);\nif (d.address) want.primary_address_street = clean(d.address);\nif (d.phone && String(d.phone) !== phone) want.phone_other = String(d.phone);\n\nconst found = await crm.list('Leads', `filter[phone_mobile][eq]=${phone}&sort=-date_entered&page[size]=1` +\n  '&fields[Leads]=first_name,last_name,account_name,email1,primary_address_street,phone_other,description,status');\nlet lead = found[0], action;\nif (!lead) {\n  lead = await crm.create('Leads', {\n    ...want,\n    last_name: want.last_name || '+' + phone,\n    phone_mobile: phone,\n    status: 'New',\n    lead_source: 'Other',\n    lead_source_description: 'WhatsApp chatbot (n8n SQ-05)',\n    assigned_user_id: ASSIGNEE,\n    description: lines.join('\\n'),\n  });\n  action = 'created';\n} else {\n  const a = lead.attributes || {};\n  const upd = {};\n  for (const [k, v] of Object.entries(want)) if (v && String(a[k] || '') !== String(v)) upd[k] = v;\n  // Don't replace a name staff typed in with the WhatsApp display name.\n  if (!clean(d.name) && a.last_name && !/^\\+\\d+$/.test(a.last_name)) { delete upd.first_name; delete upd.last_name; }\n  // SuiteCRM returns text HTML-encoded (&#039;); decode before appending so it can't be encoded twice.\n  const old = String(a.description || '').replace(/&#0?39;/g, \"'\").replace(/&quot;/g, '\"')\n    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');\n  if (lines.length) upd.description = ((old ? old + '\\n' : '') + lines.join('\\n')).slice(-MAX_LOG);\n  if (a.status === 'New' && (d.email || d.address)) upd.status = 'In Process';   // giving quotation details\n  if (Object.keys(upd).length) await crm.update('Leads', lead.id, upd);\n  action = 'updated: ' + Object.keys(upd).join(', ');\n}\nreturn [{ json: { ok: true, lead_id: lead.id, action } }];\n"
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "SQ Settings"
+        },
+        "returnAll": true
+      },
+      "id": "5a1e0005-0000-4000-8000-000000000010",
+      "name": "Settings",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        220,
+        0
+      ],
+      "notes": "Data table SQ Settings (n8n → Data tables)",
+      "notesInFlow": true,
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Turns the SQ Settings rows (key, value) into one object: $('Config').first().json.<key>\nconst cfg = {};\nfor (const r of $('Settings').all()) { const k = String(r.json.key || '').trim(); if (k) cfg[k] = String(r.json.value ?? '').trim(); }\nconst url = v => String(v || '').trim().replace(/\\/+$/, '');\ncfg.bot_url = url(cfg.bot_url); cfg.crm_url = url(cfg.crm_url); cfg.public_url = url(cfg.public_url) + '/';\nreturn [{ json: cfg }];"
+      },
+      "id": "5a1e0005-0000-4000-8000-000000000011",
+      "name": "Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.crm_url }}/Api/access_token",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 30000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpCustomAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{}"
+      },
+      "id": "5a1e0005-0000-4000-8000-000000000012",
+      "name": "CRM Token",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        0
+      ],
+      "notes": "Logs in to SuiteCRM (credential SQ SuiteCRM)",
+      "notesInFlow": true,
+      "credentials": {
+        "httpCustomAuth": {
+          "id": "SQCREDSUITECRM01",
+          "name": "SQ SuiteCRM"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const CFG = $('Config').first().json;   // SQ Settings (see the Config node)\n// ── SuiteCRM helper (build.py puts this at the top of the SQ-02/05/06 CRM Code nodes) ──\n// crm.list / crm.get / crm.create / crm.update / crm.link. The login happens in the \"CRM Token\" node before this one\n// (credential \"SQ SuiteCRM\"), so no password is ever in the code. Address and ids: the SQ Settings data table.\nconst helpers = this.helpers;\nconst CRM_API = CFG.crm_url + '/Api';\nconst ASSIGNEE = CFG.assignee_id || '';   // SuiteCRM user who owns new records ('' = unassigned)\nconst MYR = CFG.currency_id || '-99';     // id of the quotation currency (RM) in SuiteCRM; -99 = the CRM's default currency\nconst enc = encodeURIComponent;\nconst dayKL = (plus = 0) => new Date(Date.now() + 8 * 3600e3 + plus * 86400e3).toISOString().slice(0, 10);\nconst crm = (() => {\n  const token = ($('CRM Token').first().json || {}).access_token;\n  const parse = r => (typeof r === 'string' ? (r ? JSON.parse(r) : {}) : r || {});\n  async function call(method, path, body) {\n    if (!token) throw new Error('SuiteCRM login failed: check the \"SQ SuiteCRM\" credential and crm_url in SQ Settings');\n    const opt = { method, url: CRM_API + path, headers: { Authorization: 'Bearer ' + token,\n      Accept: 'application/vnd.api+json', 'Content-Type': 'application/vnd.api+json' } };\n    if (body !== undefined) opt.body = JSON.stringify(body);\n    return parse(await helpers.httpRequest(opt));\n  }\n  return {\n    call,\n    list: async (module, query) => (await call('GET', `/V8/module/${module}?${query}`)).data || [],\n    get: async (module, id) => (await call('GET', `/V8/module/${module}/${id}`)).data,\n    create: async (type, attributes) => (await call('POST', '/V8/module', { data: { type, attributes } })).data,\n    update: async (type, id, attributes) => (await call('PATCH', '/V8/module', { data: { type, id, attributes } })).data,\n    link: (module, id, linkName, type, relId) =>\n      call('POST', `/V8/module/${module}/${id}/relationships/${linkName}`, { data: { type, id: relId } }),\n  };\n})();\nconst splitName = full => {\n  const p = String(full || '').trim().split(/\\s+/).filter(Boolean);\n  return p.length > 1 ? { first_name: p[0], last_name: p.slice(1).join(' ') } : { first_name: '', last_name: p[0] || '' };\n};\n// ── end of helper ──\n\n// SQ-05 · Save to Lead — one SuiteCRM Lead per WhatsApp number, with the chat written into its Description.\n// Called by SQ-01 after every reply. First message → new Lead (status New); later messages are appended,\n// and the name / company / email / address are filled in as the customer gives them.\nconst b = $('Called by SQ-01').first().json.data || {};\nconst phone = String(b.phone || '').replace(/\\D/g, '');\nif (!/^\\d{4,15}$/.test(phone)) return [{ json: { ok: false, reason: 'no phone' } }];\nconst d = b.details || {};\nconst MAX_LOG = 20000;   // characters of chat kept on the Lead (oldest lines are dropped)\n\nconst stamp = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');\nconst clean = v => String(v || '').replace(/\\s+/g, ' ').trim();\nconst lines = [];\nif (clean(b.in_text)) lines.push(`[${stamp}] Customer: ${clean(b.in_text).slice(0, 500)}`);\nif (clean(b.out_text)) lines.push(`[${stamp}] Bot: ${clean(b.out_text).slice(0, 800)}`);\n\nconst company = d.company && d.company !== '-' ? clean(d.company).slice(0, 100) : '';\nconst name = clean(d.name) || clean(b.push_name);\nconst want = {};\nif (name) Object.assign(want, splitName(name));\nif (company) want.account_name = company;\nif (d.email) want.email1 = String(d.email);\nif (d.address) want.primary_address_street = clean(d.address);\nif (d.phone && String(d.phone) !== phone) want.phone_other = String(d.phone);\n\nconst found = await crm.list('Leads', `filter[phone_mobile][eq]=${phone}&sort=-date_entered&page[size]=1` +\n  '&fields[Leads]=first_name,last_name,account_name,email1,primary_address_street,phone_other,description,status');\nlet lead = found[0], action;\nif (!lead) {\n  lead = await crm.create('Leads', {\n    ...want,\n    last_name: want.last_name || '+' + phone,\n    phone_mobile: phone,\n    status: 'New',\n    lead_source: 'Other',\n    lead_source_description: 'WhatsApp chatbot (n8n SQ-05)',\n    assigned_user_id: ASSIGNEE,\n    description: lines.join('\\n'),\n  });\n  action = 'created';\n} else {\n  const a = lead.attributes || {};\n  const upd = {};\n  for (const [k, v] of Object.entries(want)) if (v && String(a[k] || '') !== String(v)) upd[k] = v;\n  // Don't replace a name staff typed in with the WhatsApp display name.\n  if (!clean(d.name) && a.last_name && !/^\\+\\d+$/.test(a.last_name)) { delete upd.first_name; delete upd.last_name; }\n  // SuiteCRM returns text HTML-encoded (&#039;); decode before appending so it can't be encoded twice.\n  const old = String(a.description || '').replace(/&#0?39;/g, \"'\").replace(/&quot;/g, '\"')\n    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');\n  if (lines.length) upd.description = ((old ? old + '\\n' : '') + lines.join('\\n')).slice(-MAX_LOG);\n  if (a.status === 'New' && (d.email || d.address)) upd.status = 'In Process';   // giving quotation details\n  if (Object.keys(upd).length) await crm.update('Leads', lead.id, upd);\n  action = 'updated: ' + Object.keys(upd).join(', ');\n}\n// Electricity bill read by the chat (SQ-01): saved as a Note on the Lead (History), with the bill file attached.\n// Only the details and the kWh are kept, never the RM amounts. The OCR text itself is not saved anywhere.\nconst x = b.bill && typeof b.bill === 'object' ? b.bill : null;\nif (x) {\n  const v = k => (x[k] === null || x[k] === undefined ? '' : String(x[k]));\n  const desc = [\n    `Provider: ${v('provider')}`, `Account no.: ${v('account_no')}`, `Name on bill: ${v('name')}`,\n    `Premises address: ${v('premises_address')}`, `Bill date: ${v('bill_date')}`,\n    `Bill period: ${v('period_from')}${x.period_to ? ' to ' + v('period_to') : ''}${x.days ? ` (${x.days} days)` : ''}`,\n    `Tariff: ${v('tariff')}`, `Usage: ${x.kwh ? x.kwh + ' kWh' : 'not read'}${x.kwh_month && x.kwh_month !== x.kwh ? ` (about ${x.kwh_month} kWh/month)` : ''}`,\n    x.file ? 'Read automatically from the bill sent on WhatsApp. Check the attached file if a value looks wrong.' : 'kWh typed by the customer on WhatsApp (the bill photo did not show it clearly).',\n  ].join('\\n');\n  const note = {\n    name: `Electricity bill (${v('provider') || 'electricity'}): ${x.kwh ? x.kwh + ' kWh' : 'kWh not read'}${x.bill_date ? ', ' + x.bill_date : ''}`.slice(0, 250),\n    description: desc, parent_type: 'Leads', parent_id: lead.id, assigned_user_id: ASSIGNEE,\n  };\n  const f = x.file || {};\n  if (f.base64) Object.assign(note, { filename: String(f.file_name || 'bill.jpg'), file_mime_type: String(f.mime || 'image/jpeg'), filecontents: String(f.base64) });\n  const n = await crm.create('Notes', note);\n  action += `; bill note ${n.id}`;\n}\nreturn [{ json: { ok: true, lead_id: lead.id, action } }];\n"
       },
       "id": "5a1e0005-0000-4000-8000-000000000002",
       "name": "Save to Lead",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        220,
+        880,
         0
       ],
       "notes": "Find by WhatsApp number → create or update the Lead",
@@ -38,7 +114,40 @@
     }
   ],
   "connections": {
-    "Lead Log": {
+    "Called by SQ-01": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "CRM Token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CRM Token": {
       "main": [
         [
           {

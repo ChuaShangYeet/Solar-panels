@@ -23,13 +23,14 @@ for (const [k, v] of Object.entries(sd.sessions)) {
   if (now - (v.updated || 0) > KEEP(v)) delete sd.sessions[k];
 }
 let s = sd.sessions[m.phone];
-const LONG_STATES = ['awaiting_staff', 'roof_check', 'proposal', 'collect_details', 'quoted', 'pay_choice', 'paying'];
+const LONG_STATES = ['awaiting_staff', 'roof_check', 'proposal', 'collect_details', 'quoted', 'pay_choice', 'paying', 'need_bill', 'need_kwh'];
 if (!s || (now - (s.updated || 0) > 30 * 60e3 && !LONG_STATES.includes(s.state))) {
   // New conversation after 30 min of silence; keep contact details (24 h) and project answers.
   s = {
     state: 'idle', history: [], details: (s && s.details) || {}, fullNameAsked: !!(s && s.fullNameAsked),
     options: [], product: null, qty: 1, qtyGiven: false, project: (s && s.project) || {}, cart: [],
     lang: (s && s.lang) || m.lang_hint,
+    bill: (s && s.bill) || null,   // the electricity bill read earlier (no file, only the details)
     case_no: (s && s.case_no) || null, waitingCase: !!(s && (s.waitingCase || s.state === 'awaiting_staff')),
   };
 }
@@ -41,7 +42,7 @@ Customers write casually in English, Malay, Chinese or a mix. Read the newest me
 
 Schema:
 {
- "intent": "price_inquiry" | "solar_project" | "project_info" | "modify_list" | "choose_option" | "browse_catalog" | "confirm_yes" | "confirm_no" | "give_details" | "accept_quote" | "choose_payment" | "cancel" | "agent" | "other",
+ "intent": "send_bill" | "price_inquiry" | "solar_project" | "project_info" | "modify_list" | "choose_option" | "browse_catalog" | "confirm_yes" | "confirm_no" | "give_details" | "accept_quote" | "choose_payment" | "cancel" | "agent" | "other",
  "wants_quote": boolean,
  "wants_alternatives": boolean,
  "product_ids": string[],
@@ -53,11 +54,21 @@ Schema:
  "changes": [ { "op": "set_qty"|"add"|"remove"|"replace", "product_id": string, "qty": number|null, "replace_id": string|null } ],
  "details": { "name": string|null, "company": string|null, "phone": string|null, "email": string|null, "address": string|null },
  "payment_plan": "full" | 3 | 6 | 9 | 12 | null,
+ "bill": { "is_bill": boolean, "provider": "TNB"|"SESB"|"SEB"|"other"|null, "account_no": string|null, "name": string|null,
+           "premises_address": string|null, "bill_date": string|null, "period_from": string|null, "period_to": string|null,
+           "days": number|null, "tariff": string|null, "kwh": number|null } | null,
  "lang": "en" | "ms" | "zh",
  "reply": string
 }
 
 Rules:
+- BILL_TEXT (only when the customer sent a photo or PDF): the OCR text of that file. Then intent = send_bill and fill "bill":
+  is_bill = true only for a Malaysian electricity bill (TNB / Tenaga Nasional, SESB / Sabah Electricity, SEB / Sarawak Energy);
+  kwh = the electricity USED in THIS bill ("Penggunaan", "Jumlah Penggunaan (kWh)", "Units/Unit kWh", "Consumption"), a number.
+  NOT a meter reading, NOT the past months' history chart, NOT a RM amount. Several tariff blocks → their sum. Unclear → null.
+  days = days in the bill period if shown ("Tempoh bil", "Bil. hari", from/to dates), else null. Dates as YYYY-MM-DD.
+  tariff = the tariff name as printed (e.g. "Domestik", "Komersial B", "C1", "DM"). premises_address = the supply / premises address.
+  Copy values exactly; never invent. No BILL_TEXT → bill null. Not an electricity bill → is_bill false, other fields null.
 - intent:
   price_inquiry = asks the price/availability of a specific product;
   solar_project = wants a solar system / installation / recommendation for a home, shop, factory or project ("I want solar for my house", "pasang solar", "装太阳能");
@@ -93,6 +104,8 @@ Rules:
   company = ONLY a business name the customer clearly wrote (e.g. "ABC Sdn Bhd", "Lim Trading"); never copy the person's name into company. Not mentioned → null. Only when they explicitly say it's for their home / personal / "skip" / no company → "-".
 - payment_plan: only for choose_payment: "full" for pay in full / one payment / "bayar penuh" / "一次付清"; otherwise the number of months
   the customer picked (3, 6, 9 or 12), e.g. "6 months", "12", "ansuran 9 bulan", "分12期". Anything else → null.
+- When state is need_kwh, a number the customer types ("620", "620 kWh") is the kWh from their bill: intent project_info, project.monthly_kwh = that number.
+  When state is need_bill and they send no file, use the normal intents (e.g. other).
 - lang: language of the newest message (Malay = "ms").
 - reply: only when intent is "other": a short friendly answer (max 2 sentences) in the customer's language. Never state prices or make promises, and never mention engineers, proposals or timelines (the system adds those). Otherwise "".`;
 
@@ -111,6 +124,8 @@ const user = JSON.stringify({
   recent_conversation: (s.history || []).slice(-8),
   catalog: catalog.map(p => ({ id: p.id, name: p.name })),
   message: m.text,
+  ...(m.media ? { BILL_TEXT: m.media.ocr_text || '(the file had no readable text)' } : {}),
+  have_bill: !!s.bill,
 });
 
 return [{ json: {
@@ -118,7 +133,7 @@ return [{ json: {
   catalog,
   needs_ai: !m.event,
   body: {
-    model: $env.DEEPSEEK_MODEL || 'deepseek-chat',
+    model: $('Config').first().json.deepseek_model || 'deepseek-chat',
     messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
     response_format: { type: 'json_object' },
     temperature: 0.1,

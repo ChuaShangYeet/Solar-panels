@@ -51,6 +51,7 @@ Every day at 09:00, SQ-07 looks at unpaid invoices that have a plan. When the ne
 | # | Node | Type | What it does |
 |---|---|---|---|
 | 1 | **Open Payment Page** | Webhook (GET) | The customer opens the link. |
+| 1b | **Settings → Config → CRM Token → Which Request?** | Data table, Code, HTTP Request, Switch | Shared by the 3 triggers: reads SQ Settings, logs in to SuiteCRM, then sends the run to the page, the payment or the reminders. |
 | 2 | **Payment Page** | Code | Reads the Invoice from the CRM and builds the page. |
 | 3 | **Show Page** | Respond to Webhook | Sends the page to the browser. |
 | 4 | **Pay Button** | Webhook (POST) | The customer presses Pay. |

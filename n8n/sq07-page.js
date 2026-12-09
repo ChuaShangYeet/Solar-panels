@@ -1,7 +1,7 @@
 // SQ-07 · Payment Page (GET /webhook/solar-pay?inv=<invoice id>&plan=<full|3|6|9|12>)
 // DEMO checkout: shows the invoice, the plan choice (pay in full or 3/6/9/12 monthly credit card installments)
 // or the installment schedule, and a demo card. Nothing is charged. The link carries the invoice's random CRM id.
-const q = $input.first().json.query || {};
+const q = $('Open Payment Page').first().json.query || {};
 const invId = String(q.inv || '');
 const fail = msg => [{ json: { html: htmlPage('Payment', `<div class="card"><p>${esc(msg)}</p></div>`) } }];
 if (!/^[0-9a-f-]{36}$/i.test(invId)) return fail('This payment link is not valid. Please use the link we sent on WhatsApp.');
