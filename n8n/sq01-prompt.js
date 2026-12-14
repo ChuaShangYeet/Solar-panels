@@ -3,18 +3,24 @@
 // *understand* the message. The AI never writes prices or picks the system size: prices come
 // from the CRM and sizing from the calculator in "Decide Reply".
 const m = $('Check & Normalize').first().json;
-const prodRes = $('CRM Products').first().json;
-const catalog = (prodRes.data || []).map(p => {
-  const a = p.attributes || {};
-  let spec = null;
-  // SuiteCRM returns text HTML-escaped (&quot; etc.) — decode before reading the SPEC JSON.
-  const desc = String(a.description || '').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-  const sm = desc.match(/SPEC\s+(\{.*\})/);
-  if (sm) { try { spec = JSON.parse(sm[1]); } catch (e) { spec = null; } }
-  return { id: p.id, name: String(a.name || ''), part: String(a.part_number || ''), price: Number(a.price || 0), spec };
-}).filter(p => p.name);
-
 const sd = $getWorkflowStaticData('global');
+// CRM token + catalogue: fresh from the CRM every 10 minutes (Refresh CRM? → CRM Token → CRM Products), else from the cache.
+if ($('CRM Products').isExecuted) {
+  const catalog = ($('CRM Products').first().json.data || []).map(p => {
+    const a = p.attributes || {};
+    let spec = null;
+    // SuiteCRM returns text HTML-escaped (&quot; etc.) — decode before reading the SPEC JSON.
+    const desc = String(a.description || '').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+    const sm = desc.match(/SPEC\s+(\{.*\})/);
+    if (sm) { try { spec = JSON.parse(sm[1]); } catch (e) { spec = null; } }
+    return { id: p.id, name: String(a.name || ''), part: String(a.part_number || ''), price: Number(a.price || 0), spec };
+  }).filter(p => p.name);
+  sd.crm = { url: $('Config').first().json.crm_url, token: $('CRM Token').first().json.access_token, catalog,
+             until: Date.now() + 10 * 60e3 };
+}
+const crm = sd.crm || {};
+const catalog = crm.catalog || [];
+
 sd.sessions = sd.sessions || {};
 const now = Date.now();
 // Sessions waiting on staff or holding a proposal live longer than casual chats.
@@ -128,10 +134,89 @@ const user = JSON.stringify({
   have_bill: !!s.bill,
 });
 
+// ── Quick reader: short, clear answers skip the AI (about 2 s faster). Same JSON shape as the AI's answer. ──
+// Only exact replies to the question the bot just asked; anything else, or anything unsure, still goes to the AI.
+function quickRead() {
+  if (m.event || m.media || !m.text) return null;
+  const raw = String(m.text).trim();
+  const tx = raw.toLowerCase().replace(/\s+/g, ' ').replace(/[.!~。！]+$/, '').trim();
+  const out = (intent, more = {}) => ({
+    intent, wants_quote: false, wants_alternatives: false, product_ids: [], qty: null, items: [], project: {}, changes: [],
+    details: {}, payment_plan: null, bill: null, reply: '', ...more,
+  });
+  // Language of the reply: only when the word clearly shows it; numbers and "ok" keep the chat's language.
+  const MS = /^(boleh|ok boleh|setuju|baik|tak|tidak|tak nak|tak mau|tak payah|terima|batal|penuh|bayar penuh|.*bulan)$/;
+  const EN = /^(yes|yes please|yes pls|sure|ok sure|yup|yep|yeah|confirm|proceed|go ahead|yes proceed|no|no thanks|no thank you|not now|nope|accept|i accept|cancel|start over|full|full payment|pay full|pay in full|one payment|\d+ months?)$/;
+  const lang = /[一-鿿]/.test(tx) ? 'zh' : MS.test(tx) ? 'ms' : EN.test(tx) ? 'en' : undefined;
+  const L = o => (lang ? { ...o, lang } : o);
+
+  if (/^(cancel|batal|取消|start over)$/.test(tx)) return L(out('cancel'));
+
+  if (s.state === 'need_kwh') {
+    const k = tx.match(/^(\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\s*(kwh|kw h|unit|units)?$/);
+    const n = k ? Number(k[1].replace(/,/g, '')) : 0;
+    return n >= 1 && n <= 100000 ? L(out('project_info', { project: { monthly_kwh: n } })) : null;
+  }
+  if (['pay_choice', 'paying'].includes(s.state)) {
+    if (/^(full|full payment|pay full|pay in full|one payment|penuh|bayar penuh|一次付清|全额|全款)$/.test(tx)) return L(out('choose_payment', { payment_plan: 'full' }));
+    const p = tx.match(/^(?:ansuran\s*)?(3|6|9|12)\s*(?:months?|bulan|个月|期|x)?$/) || tx.match(/^分\s*(3|6|9|12)\s*期$/);
+    return p ? L(out('choose_payment', { payment_plan: Number(p[1]) })) : null;
+  }
+  if (s.state === 'pick_product') {
+    const p = tx.match(/^(?:no\.?\s*|option\s*|pilihan\s*|#)?(\d{1,2})$/);
+    const o = p && (s.options || [])[Number(p[1]) - 1];
+    return o ? L(out('choose_option', { product_ids: [o.id] })) : null;
+  }
+  if (['offer_quote', 'proposal', 'quoted'].includes(s.state)) {
+    if (/^(yes|yes please|yes pls|ok|okay|ok sure|sure|yup|yep|yeah|ya|boleh|ok boleh|setuju|baik|好|好的|可以|是|是的|要|confirm|proceed|go ahead|yes proceed|👍)$/.test(tx))
+      return L(out('confirm_yes', { wants_quote: s.state !== 'quoted' }));
+    if (s.state === 'quoted' && /^(accept|i accept|terima|接受)$/.test(tx)) return L(out('accept_quote'));
+    if (s.state !== 'quoted' && /^(no|no thanks|no thank you|not now|nope|tak|tidak|tak nak|tak mau|tak payah|不|不用|不要|不用了)$/.test(tx))
+      return L(out('confirm_no'));
+    return null;
+  }
+  if (s.state === 'collect_details') {
+    // The details form sent back: every line is "Label: value" (address may run on to the next lines).
+    const LBL = [
+      ['name', /^(name|full name|nama|nama penuh|姓名)$/],
+      ['company', /^(company|company name|nama syarikat|syarikat|公司|公司名称)\s*(\((if any|jika ada)\)|（如有）)?$/],
+      ['phone', /^(phone|phone number|tel|telefon|no\.? telefon|电话)$/],
+      ['email', /^(email|e-mail|emel|电邮|邮箱)$/],
+      ['address', /^(address|alamat|地址)$/],
+    ];
+    const got = {};
+    let last = '';
+    for (const line0 of raw.split(/\r?\n/)) {
+      const line = line0.replace(/^\s*[-*•]\s*/, '').trim();
+      if (!line) continue;
+      const mm = line.match(/^([^:：]{2,40})[:：]\s*(.*)$/);
+      const hit = mm && LBL.find(([, re]) => re.test(mm[1].trim().toLowerCase()));
+      if (hit) { if (hit[0] in got) return null; got[hit[0]] = mm[2].trim(); last = hit[0]; }
+      else if (last === 'address') got.address = got.address.replace(/[,\s]+$/, '') + (got.address ? ', ' : '') + line;
+      else return null;
+    }
+    const keys = Object.keys(got);
+    if (!keys.length || keys.some(k => got[k].includes('?'))) return null;
+    const d = { name: null, company: null, phone: null, email: null, address: null };
+    for (const k of keys) d[k] = got[k] || null;
+    if ('company' in got && !got.company) d.company = '-';   // company line left empty = no company
+    // Anything that doesn't look right goes to the AI, which can read it in context.
+    if (d.name && (d.name.length < 2 || /^(same|sama|一样|一樣)$/i.test(d.name))) return null;
+    if (d.phone && (d.phone.replace(/\D/g, '').length < 9 || /[a-z]/i.test(d.phone))) return null;
+    if (d.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.email)) return null;
+    if (!keys.some(k => d[k])) return null;
+    return out('give_details', { details: d });
+  }
+  return null;
+}
+const quick = quickRead();
+
 return [{ json: {
   session: s,
   catalog,
-  needs_ai: !m.event,
+  quick,
+  crm_token: crm.token || '',   // for Find / Close CRM Case
+  needs_ai: !m.event && !quick,
   body: {
     model: $('Config').first().json.deepseek_model || 'deepseek-chat',
     messages: [{ role: 'system', content: system }, { role: 'user', content: user }],

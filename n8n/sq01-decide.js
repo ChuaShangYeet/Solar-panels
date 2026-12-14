@@ -21,7 +21,8 @@ s.cart = s.cart || [];
 if (m.jid) s.jid = m.jid;   // kept so SQ-03/SQ-04 events can reply to the same WhatsApp chat
 
 let ai = {};
-if (!m.event) {
+if (prep.quick) ai = JSON.parse(JSON.stringify(prep.quick));   // a short, clear answer read without the AI (Build AI Prompt)
+else if (!m.event) {
   try { ai = JSON.parse($input.first().json.choices?.[0]?.message?.content || '{}'); } catch (e) { ai = {}; }
 }
 const aiOk = !!m.event || typeof ai.intent === 'string';
@@ -1101,5 +1102,5 @@ return [{ json: {
   lead_log: (!error && reply) ? { phone: m.phone, push_name: m.push_name || '', lang, in_text: m.text || '',
     out_text: doc ? `[${doc.file_name}] ${reply}` : reply, details: s.details, event: m.event || '', bill: billLog } : null,
   error,
-  debug: { event: m.event || '', intent: ai.intent || (m.event ? 'event' : 'ai_failed'), state: s.state, products: uniq.map(p => p.name), cart: s.cart.length, lang },
+  debug: { event: m.event || '', intent: ai.intent || (m.event ? 'event' : 'ai_failed'), quick: !!prep.quick, state: s.state, products: uniq.map(p => p.name), cart: s.cart.length, lang },
 } }];

@@ -30,17 +30,32 @@ A customer types **"How much for a solar panel?"**
 | 1b | **Called by Other Workflows** | When Executed by Another Workflow | The side door for events from SQ-03, SQ-04, SQ-06 and SQ-07. |
 | 1c | **Settings → Config** | Data table + Code | Reads the SQ Settings table (bot address, CRM address, payment link address, DeepSeek model). |
 | 2 | **Check & Normalize** | Code | Tidies the phone number and text and drops duplicates. Events are only accepted from the side door, so nobody can fake one through the webhook. |
-| 3 | **CRM Token** | HTTP Request | Logs in to SuiteCRM (credential **SQ SuiteCRM**) and gets a temporary key, like a visitor badge. |
-| 4 | **CRM Products** | HTTP Request | Downloads the live product list with prices. A price changed in the CRM is used on the next message. |
-| 5 | **Build AI Prompt** | Code | Opens this customer's **conversation memory** (which step they're at), and writes the AI instructions with the product list and recent messages. |
+| 2b | **CRM Cache → Refresh CRM?** | Code + IF | The CRM login and the product list are kept in the workflow's memory for **10 minutes**. Only when they're older (or `crm_url` changed) does the run go through the next two nodes; otherwise it skips them (saves about 0.6 s). |
+| 3 | **CRM Token** | HTTP Request | Logs in to SuiteCRM (credential **SQ SuiteCRM**) and gets a temporary key, like a visitor badge. At most every 10 minutes. |
+| 4 | **CRM Products** | HTTP Request | Downloads the live product list with prices. A price changed in the CRM is used **within 10 minutes**. |
+| 5 | **Build AI Prompt** | Code | Saves the fresh login and product list in the cache, opens this customer's **conversation memory** (which step they're at), and writes the AI instructions with the product list and recent messages. Its **quick reader** answers short, clear replies itself, so they skip the AI (see below). |
 
 ### Part 2: understand and decide
 
 | # | Node | Type | What it does |
 |---|---|---|---|
-| 6 | **Customer Message?** | IF | Customer typing → **true** → the AI. Internal event from SQ-03/SQ-04 → **false** → skip the AI, since there's nothing to interpret. |
+| 6 | **Customer Message?** | IF | Customer typing → **true** → the AI. Internal event from SQ-03/SQ-04, or a reply the quick reader already understood → **false** → skip the AI. |
 | 7 | **AI Understand** | HTTP Request | Sends the message to DeepSeek (credential **SQ DeepSeek**), which returns structured data such as `{ intent: "price_inquiry", products: [...], lang: "en" }`. |
 | 8 | **Decide Reply** | Code | **The main brain.** It combines the AI's label, the conversation memory and the CRM prices, picks the next step, and writes the reply in English, Malay or Chinese. The solar sizing calculator is here too. It saves the updated memory. |
+
+**Quick reader (skips the AI, about 2 s faster).** Only exact answers to the question the bot just asked:
+
+| Chat step | Replies read without the AI |
+|---|---|
+| any | `cancel`, `batal`, `取消`, `start over` |
+| asked "Would you like a quotation?" / "Are you OK with this list?" | yes, ok, sure, boleh, setuju, 好, 可以 … → yes; no, no thanks, tak, tidak, 不用 … → no |
+| quotation sent | yes, ok, `ACCEPT`, terima, 接受 → accept |
+| list of numbered options | `2`, `option 2` (a number on the list) |
+| asked for the kWh | `620`, `1,250 kWh` |
+| choosing how to pay | `full`, `6`, `12 months`, `ansuran 9 bulan`, `分12期` |
+| details form sent | the form sent back, every line `Label: value` (English, Malay or Chinese labels; the address may run onto the next lines) |
+
+Anything else, or a value that looks wrong (a phone without enough digits, an email without @, a question mark), still goes to the AI. Decide Reply's `debug.quick` shows which runs used it.
 
 Here Decide Reply writes:
 > Here are the prices: 1) Solar Panel 550W – RM620.00 2) Solar Panel 620W – RM700.00. Would you like a quotation?
@@ -170,10 +185,11 @@ When the false branch of node 6 is taken, the message is one of these, not a cus
 
 | To change… | Go to |
 |---|---|
-| Prices and products | **SuiteCRM**, not n8n. They're read live. |
+| Prices and products | **SuiteCRM**, not n8n. They're read every 10 minutes (CRM Cache). |
 | Reply wording | **Decide Reply**, the `en` / `ms` / `zh` texts near the top |
 | Solar sizing rules | **Decide Reply**, the `CFG` block |
-| Which WhatsApp number replies | **Check & Normalize**, `CONFIG.BOT_URL` |
+| Which WhatsApp number replies | `bot_url` in the **SQ Settings** data table |
 | What the AI looks for | **Build AI Prompt** |
+| Which short replies skip the AI | **Build AI Prompt**, `quickRead()` |
 
-Source files: `../n8n/sq01-check.js`, `sq01-prompt.js`, `sq01-decide.js`.
+Source files: `../n8n/sq01-check.js`, `sq01-cache.js`, `sq01-prompt.js`, `sq01-decide.js`.

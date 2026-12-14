@@ -226,6 +226,8 @@ sq00 = {"id": WF["sq00"], "name": "SQ-00 Setup (run once: creates the SQ Setting
         "settings": SETTINGS, "active": False, "pinData": {}}
 
 # ─────────────────────────── SQ-01 Sales Chat ───────────────────────────
+# SQ-01 keeps the CRM token for 10 minutes (CRM Cache), so later CRM calls take it from Build AI Prompt.
+SQ01_HDRS = [{"name": "Authorization", "value": "=Bearer {{ $('Build AI Prompt').first().json.crm_token }}"}] + CRM_HDRS[1:]
 sq01_nodes = [
     node("5a1e0001-0000-4000-8000-000000000001", "WhatsApp In", "n8n-nodes-base.webhook", 2,
          {"httpMethod": "POST", "path": "sales-chat", "authentication": "headerAuth", "responseMode": "lastNode", "options": {}},
@@ -236,9 +238,13 @@ sq01_nodes = [
     *settings("5a1e0001-0000-4000-8000-000000000018", "5a1e0001-0000-4000-8000-000000000019", 220, 100),
     code_node("5a1e0001-0000-4000-8000-000000000002", "Check & Normalize", "sq01-check.js", 660,
               notes="De-duplicate, events only from other workflows"),
-    crm_token("5a1e0001-0000-4000-8000-000000000003", 880),
+    code_node("5a1e0001-0000-4000-8000-00000000001a", "CRM Cache", "sq01-cache.js", 880,
+              notes="CRM login + products kept 10 min"),
+    if_true("5a1e0001-0000-4000-8000-00000000001b", "Refresh CRM?", "={{ $json.refresh }}", 1100,
+            notes="Only every 10 minutes"),
+    crm_token("5a1e0001-0000-4000-8000-000000000003", 1320, -140),
     http("5a1e0001-0000-4000-8000-000000000004", "CRM Products", "GET",
-         f"{CRM}/V8/module/AOS_Products", 1100, headers=CRM_HDRS,
+         f"{CRM}/V8/module/AOS_Products", 1540, -140, headers=CRM_HDRS,
          query=[{"name": "page[size]", "value": "100"},
                 {"name": "fields[AOS_Products]", "value": "name,price,part_number,description"}],
          continue_on_fail=False, notes="Live catalogue, prices and solar specs from SuiteCRM"),
@@ -277,20 +283,25 @@ sq01_nodes = [
             "={{ !!$('Decide Reply').first().json.close_case }}", 3080, 160, executeOnce=True,
             notes="Customer cancelled while an engineer case was open"),
     http("5a1e0001-0000-4000-8000-000000000011", "Find CRM Case", "GET",
-         f"{CRM}/V8/module/Cases", 3300, 80, headers=CRM_HDRS,
+         f"{CRM}/V8/module/Cases", 3300, 80, headers=SQ01_HDRS,
          query=[{"name": "filter[name][eq]", "value": "={{ $('Decide Reply').first().json.close_case }}"},
                 {"name": "fields[Cases]", "value": "name,state"}]),
     if_true("5a1e0001-0000-4000-8000-000000000012", "Case Still Open?",
             "={{ ($json.data || []).some(c => c.attributes.state !== 'Closed') }}", 3520, 80),
     http("5a1e0001-0000-4000-8000-000000000013", "Close CRM Case", "PATCH",
-         f"{CRM}/V8/module", 3740, 0, headers=CRM_HDRS,
+         f"{CRM}/V8/module", 3740, 0, headers=SQ01_HDRS,
          body="={{ JSON.stringify({ data: { type: 'Cases', id: $json.data.find(c => c.attributes.state !== 'Closed').id, "
               "attributes: { state: 'Closed', status: 'Closed_Closed', resolution: 'Customer cancelled the request on WhatsApp.' } } }) }}",
          notes="Case → Closed, so staff don't work on it"),
     node("5a1e0001-0000-4000-8000-00000000000b", "Done", "n8n-nodes-base.noOp", 1, {}, 3960, 240),
 ]
-sq01_conns = chain("WhatsApp In", "Settings", "Config", "Check & Normalize", "CRM Token", "CRM Products", "Build AI Prompt",
-                   "Customer Message?")
+# Moves the nodes after the CRM calls right, to make room for CRM Cache / Refresh CRM?
+for n in sq01_nodes:
+    if n["position"][0] >= 1320 and n["name"] not in ("CRM Token", "CRM Products"):
+        n["position"][0] += 440
+sq01_conns = chain("WhatsApp In", "Settings", "Config", "Check & Normalize", "CRM Cache", "Refresh CRM?", "CRM Token",
+                   "CRM Products", "Build AI Prompt", "Customer Message?")
+connect(sq01_conns, "Refresh CRM?", "Build AI Prompt", 1)
 connect(sq01_conns, "Called by Other Workflows", "Settings")
 connect(sq01_conns, "Customer Message?", "AI Understand", 0)
 connect(sq01_conns, "Customer Message?", "Decide Reply", 1)
